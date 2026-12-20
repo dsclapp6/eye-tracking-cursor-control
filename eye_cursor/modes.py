@@ -1,5 +1,7 @@
 """The screens and modes: calibrate, practice, eye cursor, accuracy test, heatmap."""
+import os
 import time
+import zipfile
 from pathlib import Path
 
 import cv2
@@ -18,6 +20,7 @@ CAL_DOTS = [(x, y) for y in (.08, .5, .92) for x in (.06, .5, .94)]
 # none of these are calibration dots, so the test cannot just replay what was fitted
 TEST_DOTS = [(.25, .25), (.75, .25), (.5, .3), (.12, .6), (.88, .6), (.28, .75), (.72, .75), (.5, .85)]
 SETTLE, COLLECT, HEAD = .8, .7, 5.0  # seconds: eyes travel to the dot, samples taken, head-turn stage
+MAX_TOUCH_UP = 5  # cm; a bigger shift means something went wrong
 
 
 class Back(Exception):
@@ -52,7 +55,7 @@ class App:
         self.panel = system.Window(self.w - 440, self.h - 204, 420, 104, overlay=True)
         self.control = Control(system.Mouse())
         self.blank = np.full((self.h, self.w, 3), BG, np.uint8)
-        self.d_scale, self.tracker, self.clicks = 1.0, None, "blink"
+        self.d_scale, self.measured, self.tracker, self.clicks = 1.0, False, None, "blink"
         self.target = None  # where the user is asked to look, if anywhere
 
     # screen points <-> cm in the camera frame. Assumes the camera sits at the top center of the screen;
@@ -131,12 +134,15 @@ class App:
             samples += got
             targets += [self.to_cm(self.at(dot))] * len(got)
             groups += [i] * len(got)
+        numbers = np.array(samples)
+        self.measured = bool(self.distance)
         if self.distance:  # replace the guessed camera focal length with the measured distance
-            k = self.distance / np.median([o.d for o in samples])
-            samples = [o._replace(d=o.d * k) for o in samples]
+            k = self.distance / np.median(numbers[:, 2])
+            numbers[:, 2] *= k
             self.d_scale *= k
-        numbers = np.array([o[:8] for o in samples])
-        np.savez(ROOT / "calibration.npz", obs=numbers, targets=targets, groups=groups, d_scale=self.d_scale)
+        unfinished = ROOT / "calibration-unfinished.npz"  # so that quitting halfway cannot damage the saved one
+        np.savez(unfinished, obs=numbers, targets=targets, groups=groups, d_scale=self.d_scale, measured=self.measured)
+        os.replace(unfinished, ROOT / "calibration.npz")
         self.fit(numbers, targets, groups)
 
     def fit(self, numbers, targets, groups):
@@ -151,17 +157,37 @@ class App:
         """Reuse the last calibration, if there is one."""
         path = ROOT / "calibration.npz"
         if path.exists():
-            with np.load(path) as saved:
-                self.d_scale = float(saved["d_scale"])
-                self.fit(saved["obs"], saved["targets"], saved["groups"])
+            try:
+                with np.load(path) as saved:
+                    numbers, targets, groups = saved["obs"], saved["targets"], saved["groups"]
+                    self.d_scale = float(saved["d_scale"])
+                    self.measured = "measured" in saved and bool(saved["measured"])
+                if not (np.isfinite(numbers).all() and np.isfinite(targets).all()):
+                    raise ValueError("numbers missing")
+                self.fit(numbers, targets, groups)
+            except (OSError, EOFError, KeyError, IndexError, TypeError, ValueError, zipfile.BadZipFile):
+                self.d_scale, self.measured, self.tracker = 1.0, False, None
+                kept = path.with_name(time.strftime("calibration-damaged-%Y%m%d-%H%M%S.npz"))
+                path.rename(kept)
+                self.notice = (f"The saved calibration could not be read (kept as {kept.name}). Press 1 to calibrate.", BAD)
+                return
             self.notice = ("Last calibration loaded. Press 2 for a quick touch-up, or 1 if you moved a lot.", FG)
 
     def touch_up(self):
         """One dot: shift the old calibration to fit how the person sits now."""
         goal, got = self.at((.5, .5)), []
         self.watch_dot(goal, "Look at the dot", COLLECT, lambda t, o: got.append(o), 1.5)
-        self.tracker.calibration.touch_up(clean(got), self.to_cm(goal))
-        self.notice = ("Touched up.", GOOD)
+        cal = self.tracker.calibration
+        seen = [o for o in got if o.ear > .7 * cal.ear]
+        shift = cal.miss(clean(seen), self.to_cm(goal)) if len(seen) > len(got) / 2 else None
+        if shift is None:
+            self.notice = ("Not touched up: your eyes looked shut. Press 2 to try again.", BAD)
+        elif np.linalg.norm(shift) > MAX_TOUCH_UP:
+            self.notice = (f"Not touched up: that would move the aim {np.linalg.norm(shift):.0f} cm. "
+                           "Look at the dot, or press 1 to calibrate again.", BAD)
+        else:
+            cal.offset = cal.offset + shift
+            self.notice = ("Touched up.", GOOD)
 
     # ------------------------------------------------------------ clicking
     def next_clicks(self):
@@ -346,7 +372,7 @@ class App:
             return None
         mean = lambda k: float(np.mean([r[k] for r in ok]))
         worst = max(ok, key=lambda r: r["px"])
-        source = "measured" if self.distance else "guessed: use --distance to measure it"
+        source = "measured" if self.measured else "guessed: calibrate with --distance to measure it"
         lines = [
             f"Average error {mean('px'):.0f} px = {mean('deg'):.1f} degrees",
             f"Worst dot {worst['px']:.0f} px = {worst['deg']:.1f} degrees",

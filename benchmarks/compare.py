@@ -8,9 +8,11 @@ numbers only), the calibration methods are also compared on those real recording
 import contextlib
 import copy
 import io
+import itertools
 import math
 import sys
 import tempfile
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -146,13 +148,16 @@ def compare_calibration(sessions):
 
 
 def compare_smoothing(sessions):
+    """Each rival is tried with many settings. Listed: two fair settings, and the quickest that is as steady as ours."""
     print("\nSMOOTHING: shake while looking at one spot, and time to cover 80% of a jump")
     print(f"{'':34}{'shake, cm':>14}{'3 cm jump, ms':>17}{'12 cm jump, ms':>17}")
     everyone = {}
+    tuned = {f"One Euro {a}/{b}": partial(OneEuro, a, b) for a in (.05, .1, .2, .3, .5, 1) for b in (.003, .01, .03, .1, .3)}
+    tuned |= {f"Kalman {p}/{q}": partial(Kalman, p, q) for p in (1, 10, 30, 100, 1000) for q in (.5, 1, 2, 4)}
     for app, person, _, _ in sessions:
         fit = app.tracker.calibration
-        start = np.array([400., 500.])
-        for jump in (3, 12):
+        for start, jump in itertools.product(([250, 300], [250, 700], [800, 300], [800, 700]), (3, 12)):
+            start = np.array(start, float)
             a = look(app, person, start, 2)
             person.look = start + [jump * app.ppcm, 0]
             b = [person()[1]._replace(d=58) for _ in range(60)]
@@ -160,7 +165,7 @@ def compare_smoothing(sessions):
             # take out the fixed calibration error, which no smoothing can fix
             settled = raw[-40:].mean(0)
             for name, make_filter in {
-                    "ours (fixation detector)": lambda: Fixation(fit.noise_cm),
+                    **tuned, "ours (fixation detector)": lambda: Fixation(fit.noise_cm),
                     "One Euro, steady": lambda: OneEuro(.3, .03), "One Euro, quick": lambda: OneEuro(.5, .1),
                     "Kalman, steady": lambda: Kalman(30, 1), "Kalman, quick": lambda: Kalman(1000, 1),
                     "average of last 10": Average10, "no smoothing": lambda: lambda x, t: x}.items():
@@ -172,8 +177,13 @@ def compare_smoothing(sessions):
                 row = everyone.setdefault(name, dict(shake=[]))
                 row["shake"].append(np.sqrt(((rest - rest.mean(0)) ** 2).sum(1).mean()))
                 row.setdefault(jump, []).append(arrived * DT * 1000)
-    for name, r in everyone.items():
-        print(f"{name:34}{np.mean(r['shake']):14.2f}{np.mean(r[3]):17.0f}{np.mean(r[12]):17.0f}")
+    score = {name: [np.mean(r[k]) for k in ("shake", 3, 12)] for name, r in everyone.items()}
+    ours = score["ours (fixation detector)"]
+    as_steady = [n for n in tuned if score[n][0] <= ours[0]]
+    better = [n for n in as_steady if score[n][1] <= ours[1] and score[n][2] <= ours[2]]
+    for name in [n for n in score if n not in tuned] + sorted(as_steady, key=lambda n: score[n][1])[:1]:
+        print(f"{name:34}" + "{:14.2f}{:17.0f}{:17.0f}".format(*score[name]))
+    print(f"of {len(tuned)} rival settings, {len(as_steady)} are as steady as ours, {len(better)} also as quick on both jumps")
 
 
 def straight_click(picker, t, p):
@@ -285,11 +295,11 @@ def main():
         picture_root, modes.ROOT = modes.ROOT, Path(tmp)  # never overwrite the user's own calibration
         for name, traits in people.items():
             print(f"\n======== simulated people: {name} {traits or ''}")
-            sessions = [] if parts == ["clicking"] else [session(seed, **traits) for seed in range(6)]
+            # fresh people for each part, so that its numbers do not depend on what ran before it
             if "calibration" in parts:
-                compare_calibration(sessions)
+                compare_calibration([session(seed, **traits) for seed in range(6)])
             if "smoothing" in parts:
-                compare_smoothing(sessions)
+                compare_smoothing([session(seed, **traits) for seed in range(24)])
             if "clicking" in parts:
                 compare_clicking(traits, name == "real")
         modes.ROOT = picture_root

@@ -6,6 +6,6 @@ __pycache__/
 models/
 
 # personal: calibration numbers, heatmaps and raw screen recordings
-calibration.npz
+calibration*.npz
 heatmaps/
 *.mov

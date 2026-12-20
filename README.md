@@ -6,7 +6,9 @@ Move and click the Mac cursor with your eyes, using only the built-in webcam.
 
 Each purple dot is where the program thinks the eyes point in one video frame. They scatter, because a webcam can only tell roughly where you are looking. The cursor holds still among them. A long blink opens a 6x close-up, the aim is pulled onto the nearest button, and a second long blink clicks.
 
-The app in this clip is real, but the person is **simulated**. I tested the gaze measurement on real webcam photos of 15 people; with a live person at a webcam, the app as a whole is **untested**. Expect the raw gaze to be off by a few centimeters on the screen, and more up and down than sideways.
+The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did.
+
+**There is no accuracy number from a live person yet.** The gaze measurement was tested on real webcam photos of 15 people, but nobody has been measured using the whole app. Expect the raw gaze to be off by a few centimeters on the screen, and more up and down than sideways.
 
 ## How it works
 
@@ -27,7 +29,7 @@ cd eye-tracking-cursor-control
 ./run.sh
 ```
 
-The first run installs everything. Press **1** to calibrate, **3** to practice, then **4** to control the Mac. Your calibration is saved, so next time **2** touches it up with a single dot.
+The first run installs everything. Press **1** to calibrate, **3** to practice, then **4** to control the Mac. Your calibration is saved, so next time **2** touches it up with a single dot. If the saved file is ever damaged, the app says so, keeps it under another name, and asks you to calibrate again.
 
 While the eye cursor is running, these keys work whichever app is in front:
 
@@ -43,7 +45,7 @@ Close your eyes for 0.3 to 1 second to click; ordinary blinks are shorter and ar
 | Command | |
 |---|---|
 | `./run.sh 1` | Use camera number 1 |
-| `./run.sh --distance 60` | Give your real distance from the screen in cm, so the accuracy test reports true degrees |
+| `./run.sh --distance 60` | Give your real distance from the screen in cm before you calibrate, so the accuracy test reports true degrees |
 | `./run.sh --check` | Run the self-check, no camera needed |
 
 macOS will ask for permissions on behalf of Terminal. They are in System Settings > Privacy & Security; restart Terminal after changing them.
@@ -79,6 +81,18 @@ With nine photos, the best person averaged 3.2 cm and the worst 7.1 cm. Hiding t
 | Click straight away, pulled onto buttons | 85% | 7% | 1.5 |
 | 4x close-up, pulled onto buttons | 100% | 57% | 7.9 |
 | **6x close-up that slides, pulled onto buttons (used)** | **100%** | **84%** | **5.1** |
+
+**Holding still costs speed.** Shake is how much the cursor wobbles while the eyes rest. The times are how long it takes to cover most of a jump. "Rough" people have the larger, webcam-like jitter.
+
+| Simulated people | Shake, tidy | 3 cm jump | 12 cm jump | Shake, rough | 3 cm jump | 12 cm jump |
+|---|---|---|---|---|---|---|
+| **This project** | **0.35 cm** | 0.25 s | 0.14 s | **0.96 cm** | **0.81 s** | **0.30 s** |
+| One Euro filter | 0.41 cm | 0.35 s | 0.16 s | 1.33 cm | 0.66 s | 0.24 s |
+| Kalman filter | 0.61 cm | 0.21 s | 0.18 s | 1.65 cm | 0.58 s | 0.20 s |
+| Average of the last 10 | 0.49 cm | 0.35 s | 0.29 s | 1.31 cm | 0.65 s | 0.35 s |
+| Nothing | 0.84 cm | 0.30 s | 0.07 s | 2.25 cm | 0.72 s | 0.22 s |
+
+For rough people this project is the steadiest of these and also the slowest on small jumps. I also tried 50 settings of the two standard filters. With the best of them, One Euro gets as steady (0.90 cm) and equally quick on small jumps (0.80 s), but slower on big ones (0.49 s). None matched this project on all three at once.
 
 | Not tested yet | |
 |---|---|

@@ -36,7 +36,7 @@ MediaPipe's small print says it sends usage statistics to Google (not pictures).
 
 ### The cursor landed halfway
 
-The steadying was slow on small movements. When it noticed a move, it went to the average of the last eight measurements, and some of those were from *before* the move. Landing on the newest three instead halved the delay in a side-by-side test. It ended up the steadiest of the seven methods compared, though not the fastest: for small movements, the standard filters react sooner. For clicking I preferred a cursor that holds still.
+The steadying was slow on small movements. When it noticed a move, it went to the average of the last eight measurements, and some of those were from *before* the move. Landing on the newest three instead halved the delay in a side-by-side test. It ended up the steadiest of the seven methods compared. With a shaky webcam signal it is also the slowest on small movements. For clicking I preferred a cursor that holds still.
 
 ### The speed test was measuring shakiness
 
@@ -69,6 +69,32 @@ My simulated people missed by about 2.5 cm after calibration. Then I tested the 
 Two good things came out of it. The geometry-based calibration beat the textbook methods on real eyes too (about 6 cm). And when I hid the irises from it, the miss grew to 8.4 cm, so it really does follow the eyes and not just the head.
 
 The bad news was the close-up. With misses that large, the button you want is often just outside it. I gave the simulated people errors of the real size, and the share of buttons hit fell from 85% to 57%. The fix has two parts: the view now slides when you look at its edge, and it enlarges 6 times instead of 4. That brought the share back up to 84%, and made each click faster.
+
+### An independent test found seven faults
+
+Someone else's test scripts broke the app in ways mine had not tried. I ran the same scripts before and after the fixes.
+
+| What was tried | Before | After |
+|---|---|---|
+| The demo video's three clicks | One missed its link by 25 points and still got the green "clicked" ring | Every click is checked: green for a hit, red for a miss |
+| Narrow eyes (opening ratio 0.20 and 0.17): leave, and come back in mid-blink | Judged shut 100% of the next 20 seconds | Judged shut 4% of the time, which is its ordinary blinks |
+| Very narrow eyes (0.15) | Judged shut all the time | 5% before leaving, 4% after |
+| A damaged calibration file (empty, cut in half, or text) | Crash at start | Says so, keeps the file, asks for a new calibration |
+| Touch-up with the eyes shut | Accepted; the aim moved 18 cm | Refused |
+| Calibrate without a measured distance, then start with one | Called the old guess "measured" | Calls it guessed |
+| 18 faults put into the code on purpose, one at a time | Self-check caught 9 | Caught all 18 |
+
+Three of these taught me something.
+
+**The lockout.** The program decides "shut" by comparing with how open your eyes usually are. It started from an average person and only learned from eyes it already believed were open. For narrow eyes that never happened. It now learns your usual opening while you calibrate, and keeps it when you leave the picture.
+
+**The missed click.** The earlier report had found the same miss in the first demo, so I looked for a fault at the top edge of the screen. There was none: in a separate test, buttons there were hit as often as buttons elsewhere. The demo had simply picked the unluckiest of six simulated people. It now shows another one, and the README gives the result for all six.
+
+**The self-check.** It replaced the whole Mac part with a stand-in, so it could not notice a wrong key code for Esc or a mouse button that is pressed and never released. It now builds the real Mac events and reads them, without sending them.
+
+### The numbers changed with the order of the tests
+
+Rerunning the steadying comparison gave 0.51 cm of shake where it had said 0.86 cm before. Nothing in the program was different. The comparison reused people who had already sat through another test, so the random jitter was different, and 12 recordings were too few to even it out. Each comparison now gets fresh people, and this one uses 192 recordings. The order of the methods held; the old figures for rough people (1.02 and 0.37 seconds for the two jumps) became 0.81 and 0.30.
 
 ### Looking up and down (still open)
 

@@ -75,6 +75,7 @@ class Calibration:
         self.lam = min(errs, key=errs.get)
         self.cv_error_cm = errs[self.lam]
         self.W = self._fit(A, Y, weight, self.lam)
+        self.ear = float(np.median([o.ear for o in obs]))  # how open this person's eyes normally are
         self.offset = np.zeros(2)  # set by a touch-up, after the person has shifted in their seat
         wobble = [P - np.median(P, axis=0) for P in (A[g == k] @ self.W for k in set(g.tolist()))]
         self.noise_cm = float(np.median([np.median(np.linalg.norm(p, axis=1)) for p in wobble]))
@@ -88,9 +89,9 @@ class Calibration:
     def __call__(self, o):
         return basis(o) @ self.W + self.offset
 
-    def touch_up(self, obs, target_cm):
-        """Shift all estimates so that these samples land on the target."""
-        self.offset = self.offset + target_cm - np.median([self(o) for o in obs], axis=0)
+    def miss(self, obs, target_cm):
+        """How far (cm, x and y) these samples land from the target they were looking at."""
+        return target_cm - np.median([self(o) for o in obs], axis=0)
 
 
 def clean(samples):

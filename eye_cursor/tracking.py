@@ -45,13 +45,15 @@ class Fixation:
 
 class Blink:
     """Tells a deliberate blink from an ordinary one by how long the eyes stay shut."""
+    HALF_SHUT = 2  # s; lids that stay only half lowered this long are how the person looks now
 
-    def __init__(self):
+    def __init__(self, usual):
+        """usual: this person's open-eye ratio. Narrow eyes must not be taken for shut ones."""
+        self.open = deque([usual] * 30, maxlen=150)  # kept when the face is lost; adapts as the light changes
         self.reset()
 
     def reset(self):
-        self.open = deque(maxlen=150)  # recent open-eye ratios, so it adapts to the person and camera
-        self.since = None
+        self.since = self.half = None
 
     @property
     def closed(self):
@@ -59,14 +61,17 @@ class Blink:
 
     def __call__(self, ear, t):
         """Seconds the eyes were shut, on the frame they reopen; otherwise 0."""
-        base = np.median(self.open) if self.open else .28
+        base = np.median(self.open)
+        shut = ear < base * .5
         # reopening needs a higher ratio than closing, so a half-shut eye does not flicker between states
-        if ear < base * (.7 if self.closed else .5):
+        if shut or self.closed and ear < base * .7:
             if not self.closed:
                 self.since = t
-            return 0
+            self.half = None if shut else self.half or t
+            if shut or t - self.half < self.HALF_SHUT:
+                return 0
         held = t - self.since if self.closed else 0
-        self.since = None
+        self.since = self.half = None
         self.open.append(ear)
         return held
 
@@ -102,7 +107,7 @@ class Tracker:
 
     def __init__(self, calibration):
         self.calibration = calibration
-        self.steady, self.blink = Fixation(calibration.noise_cm), Blink()
+        self.steady, self.blink = Fixation(calibration.noise_cm), Blink(calibration.ear)
         self.dwell = Dwell(max(self.DWELL_RADIUS, 3 * calibration.noise_cm))
         self.reset()
 
