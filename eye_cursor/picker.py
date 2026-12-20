@@ -23,13 +23,15 @@ class Picker:
 
     The eye tracker's error stays the same size on the screen, but the picture is ZOOM times bigger, so the
     error shrinks ZOOM times. Nothing is clicked by the first signal, which also absorbs accidental ones.
+    Looking near an edge slides the view that way, so a target that missed the close-up can still be reached.
     """
-    ZOOM = 4  # 5 hits a little more often but takes longer; see benchmarks/compare.py
+    ZOOM = 6  # chosen together with SLIDE in benchmarks/compare.py
     TIMEOUT = 8  # s
     REACH = 22   # screen points; how far a button pulls on the aim
+    EDGE, SLIDE = .2, .6  # sliding starts this close to an edge, and speeds up to this many views per second
 
     def __init__(self, area, capture, buttons):
-        """area: usable screen (x, y, w, h). capture(region) -> picture or None. buttons(region) -> boxes."""
+        """area: usable screen (x, y, w, h). capture(area) -> picture or None. buttons(area, near) -> boxes."""
         self.area, self.capture, self.buttons = area, capture, buttons
         self.close()
 
@@ -48,6 +50,7 @@ class Picker:
         if cancel or t - self.since > self.TIMEOUT:
             self.close()
         elif p:
+            self._slide(t, p)
             (x, y, _, _), (ax, ay, _, _) = self.region, self.area
             self.aim, self.box = snap((x + (p[0] - ax) / self.ZOOM, y + (p[1] - ay) / self.ZOOM),
                                       self.boxes, self.REACH)
@@ -60,26 +63,44 @@ class Picker:
         ax, ay, aw, ah = self.area
         w, h = aw / self.ZOOM, ah / self.ZOOM
         x, y = np.clip(p[0] - w / 2, ax, ax + aw - w), np.clip(p[1] - h / 2, ay, ay + ah - h)
-        region = float(x), float(y), w, h
-        picture, boxes = self.capture(region), self.buttons(region)
-        if picture is None:  # no permission to see the screen: click directly, still helped by snapping
-            return snap(p, boxes, 2 * self.REACH)[0]
-        # only buttons that can be seen in the close-up may pull on the aim
-        self.boxes = [b for b in boxes if b[0] < x + w and b[0] + b[2] > x and b[1] < y + h and b[1] + b[3] > y]
-        self.region, self.since, self.aim = region, t, p
-        self.picture = cv2.resize(picture, (int(aw), int(ah)), interpolation=cv2.INTER_CUBIC)
+        self.page, self.all_boxes = self.capture(self.area), self.buttons(self.area, p)
+        if self.page is None:  # no permission to see the screen: click directly, still helped by snapping
+            return snap(p, self.all_boxes, 2 * self.REACH)[0]
+        self.since, self.last, self.aim = t, t, p
+        self._show((float(x), float(y), w, h))
         return None
+
+    def _show(self, region):
+        self.region = x, y, w, h = region
+        # only buttons that can be seen in the close-up may pull on the aim
+        self.boxes = [b for b in self.all_boxes
+                      if b[0] < x + w and b[0] + b[2] > x and b[1] < y + h and b[1] + b[3] > y]
+        (ax, ay, aw, ah), k = self.area, self.page.shape[1] / self.area[2]  # k: picture pixels per screen point
+        self.picture = cv2.warpAffine(self.page, np.array([[k / self.ZOOM, 0, (x - ax) * k],
+                                                           [0, k / self.ZOOM, (y - ay) * k]]), (int(aw), int(ah)),
+                                      flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
+
+    def _slide(self, t, p):
+        x, y, w, h = self.region
+        start, size = np.array(self.area[:2]), np.array(self.area[2:])
+        at = (np.array(p) - start) / size  # 0 to 1 across the close-up
+        push = np.clip((at - (1 - self.EDGE)) / self.EDGE, 0, 1) - np.clip((self.EDGE - at) / self.EDGE, 0, 1)
+        dt, self.last = min(t - self.last, .1), t
+        nx, ny = np.clip((x, y) + push * self.SLIDE * dt * [w, h], start, start + size - [w, h])
+        if (nx, ny) != (x, y):
+            self.since = t  # the time limit only runs while the view stands still
+            self._show((float(nx), float(ny), w, h))
 
     def zoomed(self, x, y):
         """Where a screen point appears in the magnified view."""
         return (int(self.area[0] + (x - self.region[0]) * self.ZOOM), int(self.area[1] + (y - self.region[1]) * self.ZOOM))
 
-    def _outline(self, image, box, colour, thickness):
+    def _outline(self, image, box, color, thickness):
         x, y, w, h = box
         area = tuple(int(v) for v in self.area)
         inside = image[area[1]:area[1] + area[3], area[0]:area[0] + area[2]]  # do not paint outside the close-up
         corners = (np.subtract(self.zoomed(*c), area[:2]).tolist() for c in ((x, y), (x + w, y + h)))
-        cv2.rectangle(inside, *corners, colour, thickness, cv2.LINE_AA)
+        cv2.rectangle(inside, *corners, color, thickness, cv2.LINE_AA)
 
     def draw(self, image):
         """Paint the magnified view, the buttons in it and the current aim onto a full-screen image."""

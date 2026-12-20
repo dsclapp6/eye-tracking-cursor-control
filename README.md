@@ -2,158 +2,106 @@
 
 Move and click the Mac cursor with your eyes, using only the built-in webcam.
 
-![Close-up mode: the area around the gaze is magnified and the aimed-at button is outlined](demo/simulated-closeup.png)
+[![A looping preview: scattered purple dots show the raw gaze, the cursor holds still among them, and a long blink opens a close-up of the button being looked at](demo/demo.webp)](demo/demo.mp4)
 
-*Simulated: this picture and the [14-second clip](demo/simulated.mp4) come from the test simulator, not from a real
-person. A real recording will replace them.*
+Each purple dot is where the program thinks the eyes point in one video frame. They scatter, because a webcam can only tell roughly where you are looking. The cursor holds still among them. A long blink opens a 6x close-up, the aim is pulled onto the nearest button, and a second long blink clicks.
 
-A webcam can only tell roughly where you are looking, usually to within a few centimetres on the screen. That is too
-coarse to click a link. This project makes it usable in two ways:
+The app in this clip is real, but the person is **simulated**. I tested the gaze measurement on real webcam photos of 15 people; with a live person at a webcam, the app as a whole is **untested**. Expect the raw gaze to be off by a few centimeters on the screen, and more up and down than sideways.
 
-- **Click in two steps.** Shut your eyes for half a second and the area you were looking at opens as a 4x close-up.
-  Aim again, blink again, and it clicks. One accidental blink never clicks anything.
-- **Snap to buttons.** In the close-up, the aim is pulled onto the nearest button or link.
+## How it works
 
-The story of how it was built, including what went wrong, is in the [build log](BUILD_LOG.md).
+![Three buttons fit inside the error circle on the page; in the 6x close-up it touches only one](docs/zoom.svg)
 
-## Run it
+1. **Measure the eyes.** A pretrained model finds points on the face. From those the program works out how far each iris (the colored ring) sits from the middle of the eye, and where the head is and which way it faces.
+2. **Calibrate.** You look at nine dots. The program starts from the geometry of an eyeball and lets your dots correct it, so a few are enough and small head movements are handled.
+3. **Steady.** Eyes rest, then jump. While they rest, the cursor averages and holds still. When several frames agree on a new place, it jumps there.
+4. **Click in two steps.** In the close-up the error stays the same size while the buttons grow. If the button you wanted is just outside, look at that edge and the view slides over. One stray blink only opens a close-up, which closes by itself.
 
-You need a Mac with Python 3.13 (the version it was built and tested on) and a webcam at the top centre of the main
-screen. In Terminal, from this folder:
+## Try it
+
+You need a Mac with Python 3.13 and a webcam at the top center of the main screen.
 
 ```bash
-./run.sh --distance 60
+git clone https://github.com/dsclapp6/eye-tracking-cursor-control.git
+cd eye-tracking-cursor-control
+./run.sh
 ```
 
-Replace 60 with the distance from your eyes to the screen in cm. The first run installs everything and downloads the
-face model. If the wrong camera opens, add its number: `./run.sh 1 --distance 60`.
+The first run installs everything. Press **1** to calibrate, **3** to practice, then **4** to control the Mac. Your calibration is saved, so next time **2** touches it up with a single dot.
 
-| Key | What it does |
-|---|---|
-| 1 | Calibrate: follow nine dots, then keep looking at one while turning your head a little |
-| 2 | Touch up the last calibration with a single dot |
-| 3 | Practise: hit buttons of three sizes with your eyes; nothing outside the window is touched |
-| 4 | Eye cursor: control the whole Mac |
-| 5 | Accuracy test, in pixels and degrees |
-| 6 | Heatmap of where you look on a picture (`--image page.png`) |
-
-Start with 1, then 3, then 4. Your calibration is saved, so next time press 2 instead of 1.
-
-### Using the eye cursor
-
-These keys work whichever app is in front:
+While the eye cursor is running, these keys work whichever app is in front:
 
 | Keys | |
 |---|---|
-| Control+Option+G | On / off |
 | **Esc** | **Stop at once** |
-| Control+Option+B | Click by long blink, by dwelling (resting your gaze for a second), or not at all |
+| Control+Option+G | On or off. It starts off |
+| Control+Option+B | Click by long blink, by resting your gaze for a second, or not at all |
 | Control+Option+M | Back to the menu |
 
-- A deliberate blink lasts 0.3 to 1 second. Ordinary blinks are shorter and are ignored.
-- To leave the close-up without clicking, shut your eyes for more than a second, or wait 8 seconds.
-- It starts switched off. It also stops if you touch the mouse or your face leaves the picture, and it never switches
-  itself back on.
+Close your eyes for 0.3 to 1 second to click; ordinary blinks are shorter and are ignored. Close them for longer to leave the close-up without clicking. Touching the mouse or leaving the picture also stops the cursor, and it never switches itself back on.
 
-### Permissions
+| Command | |
+|---|---|
+| `./run.sh 1` | Use camera number 1 |
+| `./run.sh --distance 60` | Give your real distance from the screen in cm, so the accuracy test reports true degrees |
+| `./run.sh --check` | Run the self-check, no camera needed |
 
-macOS asks for these on behalf of Terminal. They are in System Settings > Privacy & Security; restart Terminal after
-changing them.
+macOS will ask for permissions on behalf of Terminal. They are in System Settings > Privacy & Security; restart Terminal after changing them.
 
 | Permission | Why |
 |---|---|
 | Camera | To see your eyes |
-| Accessibility | To move the cursor, click, and find buttons to snap to |
-| Screen Recording | To show the close-up. Without it, clicks happen in one step |
+| Accessibility | To move the cursor, click, and find buttons |
+| Screen Recording | To show the close-up. Without it, one long blink clicks straight away |
 | Input Monitoring | Only if Control+Option+G does nothing |
 
-### Privacy
+**Privacy:** camera pictures and close-ups stay in memory and are never saved or sent. MediaPipe, the library that finds the face, normally sends usage statistics to Google, so it runs in a separate process that macOS blocks from the network. The self-check confirms the block.
 
-Camera pictures and close-ups stay in memory and are never saved or sent. The calibration file holds numbers only.
-MediaPipe, the face-finding library, normally sends usage statistics to Google. Here it runs in a separate process
-that macOS blocks from using the network, and the self-check confirms the block works.
+## Accuracy and limits
 
-## How well does it work?
+**Real webcam photos.** The calibration was tested on a public dataset, MPIIFaceGaze: 37,667 photos from laptop webcams, where the true gaze point is known. These are single photos taken across a whole day, with people moving in between, so I expect one sitting in the app to be easier. Nothing in the calibration was tuned on this data.
 
-**Accuracy with a real person has not been measured yet.** The numbers below come from simulated people, for whom the
-true gaze is known. "Tidy" people have small measurement errors. "Rough" ones have errors about as large as I expect
-from a webcam. Those error sizes are my assumptions, so use the numbers to compare methods, not to predict your results.
+| Typical miss, average of 15 people | 9 calibration photos | 27 calibration photos |
+|---|---|---|
+| **This project** | **4.5 cm (4.3°)** | **3.3 cm (3.2°)** |
+| Standard ridge regression, same inputs | 6.1 cm | 3.4 cm |
+| Standard polynomial fit | 6.2 cm | 4.5 cm |
+| This project with the irises hidden | 8.4 cm | 7.6 cm |
+| Always guessing the same spot | 9.1 cm | 8.9 cm |
 
-**Clicking** (96 clicks per row, on buttons 1 to 3 cm wide)
+With nine photos, the best person averaged 3.2 cm and the worst 7.1 cm. Hiding the irises ruins the result, so the eyes do most of the work and head direction only helps.
 
-| Method | Tidy: hits | Rough: hits | Seconds per button, rough |
+**Simulated people.** Clicking needs someone who reacts to the screen, so this test uses simulated people. In the last column their errors are as large as in the real photos. They are still a stand-in: use the numbers to compare methods.
+
+| 96 clicks per row, on buttons 1 to 3 cm wide | Hit, small errors | Hit, real-sized errors | Seconds each, real-sized |
 |---|---|---|---|
-| Straight click | 27% | 6% | 1.5 |
-| Straight click, snapping | 85% | 32% | 1.5 |
-| 3x close-up, snapping | 100% | 75% | 3.0 |
-| **4x close-up, snapping (used)** | **100%** | **90%** | **3.3** |
-| 5x close-up, snapping | 100% | 97% | 4.5 |
+| Click straight away | 27% | 0% | 1.5 |
+| Click straight away, pulled onto buttons | 85% | 7% | 1.5 |
+| 4x close-up, pulled onto buttons | 100% | 57% | 7.9 |
+| **6x close-up that slides, pulled onto buttons (used)** | **100%** | **84%** | **5.1** |
 
-**Calibration** (average error; 1 cm on the screen is about 1 degree)
-
-| Method | Tidy: sitting still | Tidy: head moved 4 cm | Rough: sitting still | Rough: head moved 4 cm |
-|---|---|---|---|---|
-| **This project** | **0.9 cm** | **1.4 cm** | **2.5 cm** | **3.1 cm** |
-| Standard ridge regression, same inputs | 1.8 cm | 3.4 cm | 3.5 cm | 6.5 cm |
-| Standard polynomial fit | 2.1 cm | 3.4 cm | 2.8 cm | 4.1 cm |
-
-**Steadying** (shake while looking at one spot, and time to cover most of a jump)
-
-| Method | Tidy: shake | Rough: shake | Tidy: 3 cm jump | Tidy: 12 cm jump |
-|---|---|---|---|---|
-| **This project** | **0.34 cm** | **0.86 cm** | 0.59 s | 0.11 s |
-| One Euro filter, best of two settings | 0.41 cm | 1.26 cm | 0.63 s | 0.16 s |
-| Kalman filter, best of two settings | 0.64 cm | 1.64 cm | 0.35 s | 0.18 s |
-| No smoothing | 0.84 cm | 2.13 cm | 0.11 s | 0.06 s |
-
-"Best" means the steadier setting. The steadying here wins on shake, not on speed: a Kalman filter follows small
-movements sooner.
-
-Reproduce these with `.venv/bin/python -m benchmarks.compare`. Once you have calibrated, it also compares the
-calibration methods on your own data.
-
-**Known limits**
-
-- Up and down is harder than left and right, because the eyelids cover the iris.
-- Glare on glasses, dim light or a window behind you all make it worse.
-- Snapping needs apps that describe their buttons to macOS. Some, including Chrome by default, may not for web pages;
-  the close-up still works there.
-- It has only been set up for the main display, and left clicks only: no scrolling, dragging or right click.
-- Moving a cursor by eye is tiring. Take breaks.
-- This is a personal project, not a medical or assistive device.
-
-## How it works
-
-```
-webcam -> face points -> eye measurements -> calibration -> steadying -> close-up and snapping -> cursor
-          (MediaPipe)    |------------------------- written for this project ------------------------|
-```
-
-1. **Eye measurements**: how far each iris sits from the middle of its eye corners, plus the head's position and
-   direction and how open the eyes are.
-2. **Calibration**: a formula is fitted from those measurements to points on the screen. It starts from the geometry
-   of an eyeball and lets your data correct it, so a few dots are enough and small head movements are handled.
-3. **Steadying**: eyes rest, then jump. While they rest the cursor averages and holds still; when several samples
-   agree on a new place, it jumps there.
-4. **Clicking**: the close-up, snapping, and the rules that decide when the cursor must stop.
-
-| | |
+| Not tested yet | |
 |---|---|
-| **Written here** | Gaze geometry, calibration, steadying, blink and dwell detection, close-up, snapping, safety rules, heatmap, the macOS windows and keys, the simulator |
-| **Libraries** | [MediaPipe](https://github.com/google-ai-edge/mediapipe) runs the face model, [OpenCV](https://opencv.org) reads the camera and draws, [NumPy](https://numpy.org) does the arithmetic, [PyObjC](https://pyobjc.readthedocs.io) talks to macOS |
-| **Pretrained model** | Google's Face Landmarker finds 478 points on the face, including the irises. I did not train it |
+| A live person using the app | Key 5 in the app measures their accuracy |
+| Real clicks in real apps | Needs permissions only the Mac's owner can give |
 
-| Folder | |
-|---|---|
-| `eye_cursor/` | The app: `face.py`, `gaze.py`, `tracking.py`, `picker.py`, `modes.py`, `mac.py` |
-| `tests/` | The simulated person and the self-check (`./run.sh --check`) |
-| `benchmarks/` | Comparisons with standard methods |
-| `demo/` | The [shot list](demo/SHOTLIST.md) and the tool that makes the web video |
+- Glare on glasses, dim light, or a window behind you all make it worse.
+- The pull onto buttons needs apps that describe their buttons to macOS. Some web browsers don't; the close-up still works there.
+- Main display only, and left clicks only: no scrolling, dragging or right click.
+- Moving a cursor by eye is tiring. Take breaks. This is a personal project, not a medical or assistive device.
 
-## Licence and credits
+`python -m benchmarks.compare` and `python -m benchmarks.real_faces` reproduce these numbers.
 
-The code is under the [MIT licence](LICENSE). Nothing below is stored in this repo; it is downloaded during setup.
+## The story
 
-- MediaPipe and its Face Landmarker model, and OpenCV: Apache 2.0
-- NumPy: BSD 3-Clause. PyObjC: MIT
-- Test photo: NASA's portrait of astronaut Eileen Collins, public domain, from the scikit-image project
+Looking one centimeter further along the screen turns your eye by about 0.2 millimeters. The [build log](BUILD_LOG.md) tells how a blurry webcam can still click a button, and which good ideas made it worse.
+
+## Credits
+
+**Built here:** the gaze geometry, calibration, steadying, blink detection, close-up, pull onto buttons, safety rules, heatmap, macOS windows and keys, and the simulated person.
+
+**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT).
+
+**Data:** accuracy was measured on [MPIIFaceGaze](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) by Zhang, Sugano, Fritz and Bulling (CVPRW 2017, CC BY-NC-SA 4.0). None of it is in this repo. The self-check downloads NASA's public-domain portrait of astronaut Eileen Collins. The demo page and figures were made here.
+
+[MIT license](LICENSE)

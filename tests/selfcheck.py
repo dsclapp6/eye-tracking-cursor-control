@@ -52,21 +52,25 @@ def test_picker():
     assert snap((470, 410), [button], 22) == ((470, 410), None)        # too far
     assert snap((510, 410), [(0, 0, 1500, 900), button], 22)[1] == button  # the smaller of two
 
-    pick = Picker((0, 0, 1500, 900), lambda region: np.zeros((300, 500, 3), np.uint8), lambda region: [button])
+    pick = Picker((0, 0, 1500, 900), lambda region: np.zeros((900, 1500, 3), np.uint8), lambda area, near: [button])
     assert pick(0, (560, 460), False, False) is None and not pick.open
     assert pick(0, (560, 460), True, False) is None and pick.open      # the first signal only zooms
     x, y = pick.zoomed(530, 415)
-    pick(1, (x + 70, y - 70), False, False)                            # 100 points off is 25 in the close-up
+    pick(1, (x + 70, y - 70), False, False)                            # 100 points off is 16 in the close-up
     p = pick(1.1, (x + 70, y - 70), True, False)
     assert not pick.open and 500 < p[0] < 560 and 400 < p[1] < 430, p
 
     for cancel, t in ((True, 1), (False, Picker.TIMEOUT + 1)):
         pick(0, (5, 895), True, False)
-        assert pick.open and pick.region[:2] == (0, 675)               # stays on the screen in a corner
+        assert pick.open and pick.region[:2] == (0, 750)               # stays on the screen in a corner
         assert pick(t, (5, 5), True, cancel) is None and not pick.open
-    pick.buttons = lambda region: [button, (500, 700, 60, 30)]
+    pick.buttons = lambda area, near: [button, (500, 780, 60, 30)]
     pick(0, (530, 415), True, False)
     assert pick.boxes == [button]                                      # never snaps to something out of view
+    for i in range(1, 200):
+        pick(i * .05, (750, 899), False, False)                        # looking at the bottom edge slides down
+    assert pick.region[1] == 750 and pick.boxes == [(500, 780, 60, 30)]
+    assert pick.since < 199 * .05                                      # at the end of the page the timer runs again
     pick.close()
     pick.capture = lambda region: None
     assert pick(0, (530, 440), True, False)[1] < 430                   # no screen permission: snaps directly
@@ -112,8 +116,8 @@ def test_practice():
     from benchmarks.compare import play
     app, person, _ = make(1)
     calibrate(app, person)
-    play(app, person)
-    _, hits = app.practise()
+    play(app, person, Picker.SLIDE)
+    _, hits = app.practice()
     assert sum(map(sum, hits.values())) >= 11, hits
     print(f"ok  practice: {sum(map(sum, hits.values()))} of 12 buttons hit by deliberate blinks")
 
@@ -140,7 +144,7 @@ def test_cursor():
         at(t, 1, "on", lambda: mac.press("toggle"))
         at(t, 3, "shut", shut(True))
         at(t, 3.5, "open", shut(False))
-        # the close-up is centred on the gaze, so the button now appears near the middle of the screen
+        # the close-up is centerd on the gaze, so the button now appears near the middle of the screen
         at(t, 3.8, "zoomed", lambda: setattr(person, "look", (app.w / 2, app.notch + (app.h - app.notch) / 2)))
         at(t, 5, "shut2", shut(True))
         at(t, 5.5, "open2", shut(False))
@@ -231,15 +235,13 @@ def test_real_face():
         frame = cv2.warpAffine(src, M, (W, H), borderValue=(128, 128, 128))
         for _ in range(12):
             o = face(frame, next(clock) * DT)
-        strip = modes.eye_strip(frame, o.irises, 420, 150)
-        return o, strip
+        return o
 
-    (a, strip), (b, _), (tilted, _), (near, _) = see(), see(flip=True), see(angle=15), see(size=2.4)
+    a, b, tilted, near = see(), see(flip=True), see(angle=15), see(size=2.4)
     assert face(np.full((H, W, 3), 128, np.uint8), next(clock) * DT) is None
     assert abs(a.ox + b.ox) < .05 and abs(a.fx + b.fx) < .05           # a mirrored picture mirrors the numbers
     assert abs(a.oy - b.oy) < .05 and abs(a.d / near.d - 1.5) < .1     # 1.5x bigger is 1.5x closer
     assert .15 < a.ear < .5 and abs(tilted.ear - a.ear) < .05
-    assert strip.shape == (150, 420, 3)
     print("ok  landmarks on a real photo, with network access blocked")
 
 

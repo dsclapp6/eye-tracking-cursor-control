@@ -1,11 +1,13 @@
 """Measure the parts written here against standard alternatives.
 
-  python -m benchmarks.compare [calibration] [smoothing] [clicking] [tidy] [rough]      (everything by default)
+  python -m benchmarks.compare [calibration] [smoothing] [clicking] [tidy] [rough] [real]      (everything by default)
 
 Uses simulated people, because the true gaze point has to be known. If calibration.npz exists (made by the app,
 numbers only), the calibration methods are also compared on those real recordings.
 """
+import contextlib
 import copy
+import io
 import math
 import sys
 import tempfile
@@ -21,7 +23,9 @@ from eye_cursor.picker import Picker, snap
 from eye_cursor.tracking import Fixation
 from tests.simulator import DT, calibrate, make
 
-PEOPLE = dict(tidy=dict(), rough=dict(noise=3, bend=.045))  # rough: as bad as webcams are usually reported to be
+# real: rough, plus a calibration error as large as benchmarks/real_faces.py finds on real webcam photos
+PEOPLE = dict(tidy=dict(), rough=dict(noise=3, bend=.045), real=dict(noise=3, bend=.045))
+REAL_ERROR = np.array([2.2, 3.0])  # cm sideways and up/down, medians over 15 people
 
 
 # ------------------------------------------------------------------ rivals
@@ -123,7 +127,7 @@ def compare_calibration(sessions):
     everyone = {}
     for app, person, _, (obs, targets, groups) in sessions:
         groups = np.asarray(groups)
-        five = np.isin(groups, (0, 1, 2, 3, 4))  # the centre and the four corners
+        five = np.isin(groups, (0, 1, 2, 3, 4))  # the center and the four corners
         still = groups != 9                      # without the head-turning stage
         pick = lambda keep: ([o for o, k in zip(obs, keep) if k], targets[keep], groups[keep])
         fits = {"ours, 9 dots + head turn": Calibration(obs, targets, groups),
@@ -174,31 +178,50 @@ def compare_smoothing(sessions):
 
 def straight_click(picker, t, p):
     """Click on the first signal, without a close-up."""
-    return snap(p, picker.buttons(None), 2 * picker.REACH)[0]
+    return snap(p, picker.buttons(None, p), 2 * picker.REACH)[0]
 
 
-def compare_clicking(traits, people=8):
+class Skewed:
+    """A calibration with an extra error that changes smoothly over the screen, as real ones do."""
+
+    def __init__(self, calibration, seed):
+        self.calibration, self.noise_cm = calibration, calibration.noise_cm
+        self.phase = np.random.default_rng(seed).uniform(0, 2 * math.pi, 2)
+
+    def __call__(self, o):
+        p = self.calibration(o)
+        wave = np.sin(self.phase + 2 * math.pi * np.array([p[0] / 40 + p[1] / 30, p[0] / 30 - p[1] / 40]))
+        return p + REAL_ERROR * math.sqrt(2) * wave  # the median of |sin| is 1 / sqrt(2)
+
+
+def compare_clicking(traits, real=False, people=8):
     print(f"\nCLICKING: share of {people * 12} clicks in practice mode that hit, by button width")
-    rows = {"straight click": (1, 0), "straight click + snapping": (1, 22), "3x close-up + snapping": (3, 22),
-            "4x close-up, no snapping": (4, 0), "4x close-up + snapping": (4, 22), "5x close-up + snapping": (5, 22)}
+    rows = {"straight click": (1, 0, 0), "straight click + snapping": (1, 22, 0), "4x close-up + snapping": (4, 22, 0),
+            "5x close-up + snapping": (5, 22, 0), "4x + snapping + sliding": (4, 22, .6),
+            "5x + sliding, no snapping": (5, 0, .6), "5x + snapping + sliding": (5, 22, .6),
+            "6x + snapping + sliding": (6, 22, .6)}
     print(f"{'':34}{'3 cm':>8}{'1.8 cm':>8}{'1 cm':>8}{'all':>8}{'s each':>9}")
     sessions = [session(seed, **traits)[:2] for seed in range(people)]
     starts = [copy.deepcopy({k: v for k, v in person.__dict__.items() if k not in ("app", "hook")})
               for _, person in sessions]
+    if real:
+        for seed, (app, _) in enumerate(sessions):
+            app.tracker.calibration = Skewed(app.tracker.calibration, seed)
     fits = [copy.deepcopy(app.tracker) for app, _ in sessions]
-    for name, (zoom, reach) in rows.items():
+    for name, (zoom, reach, slide) in rows.items():
         hits, seconds = {}, []
         for seed, (app, person) in enumerate(sessions):
             # every method gets the same person, calibration and buttons
             person.__dict__.update(copy.deepcopy(starts[seed]))
             app.tracker, app.screen.keys = copy.deepcopy(fits[seed]), []
-            play(app, person)
-            with mock.patch.multiple(Picker, ZOOM=zoom, REACH=reach, draw=lambda *args: None):
+            play(app, person, slide)
+            with contextlib.redirect_stdout(io.StringIO()), mock.patch.multiple(
+                    Picker, ZOOM=zoom, REACH=reach, SLIDE=slide, draw=lambda *args: None):
                 if zoom == 1:
                     with mock.patch.object(Picker, "_begin", straight_click):
-                        lines, result = app.practise(seed)
+                        lines, result = app.practice(seed)
                 else:
-                    lines, result = app.practise(seed)
+                    lines, result = app.practice(seed)
             for size, v in result.items():
                 hits.setdefault(size, []).extend(v)
             seconds.append(float(lines[0].split(", ")[1].split()[0]))
@@ -206,22 +229,33 @@ def compare_clicking(traits, people=8):
         print(f"{name:34}" + "".join(f"{r:8.0%}" for r in rates) + f"{np.mean(rates):8.0%}{np.mean(seconds):9.1f}")
 
 
-def play(app, person):
+def play(app, person, slide):
     """Let the person blink deliberately once the target has been in view for a second.
 
-    They never react to where the cursor is, as a real person would. They do back out of a close-up that does not
-    show the target, with a longer blink.
+    They never react to where the cursor is, as a real person would. If the close-up misses the target they look at
+    the edge it is behind when the view slides, or else back out with a longer blink. The third time, they click
+    anyway, which counts as a miss.
     """
-    state = dict(target=None, since=0)
-    person.look, person.lean = None, np.zeros(3)
+    state = dict(target=(0, 0), since=0, seen=True, shut=False, gone=0)
+    person.lean = np.zeros(3)
 
     def hook(t):
-        if app.target != state["target"]:
-            state.update(target=app.target, since=t)
         x, y = app.target or (0, 0)
-        shut_for = .45 if 0 <= x < app.w and app.notch <= y < app.h else 1.4
+        visible = 0 <= x < app.w and app.notch <= y < app.h
+        if visible != state["seen"] or math.dist((x, y), state["target"]) > 60:  # a new picture, not a sliding one
+            state["since"] = t
+        state.update(target=(x, y), seen=visible)
+        person.look = float(np.clip(x, 0, app.w)), float(np.clip(y, app.notch, app.h))
+        waited = t - state["since"]
+        if visible or state["gone"] >= 3:
+            shut_for = .45
+        else:
+            shut_for, waited = 1.4, waited - (4 if slide else 0)
         # retry every 3.7 s, out of step with the natural blinks every 4 s that would otherwise spoil each one
-        person.shut = 1 < (t - state["since"]) % 3.7 < 1 + shut_for
+        person.shut = waited > 0 and 1 < waited % 3.7 < 1 + shut_for
+        if person.shut and not state["shut"]:
+            state["gone"] = 0 if visible or state["gone"] >= 3 else state["gone"] + 1
+        state["shut"] = person.shut
         if not app.screen.keys:
             app.screen.keys.append(" ")  # leaves the result screen
     person.hook = hook
@@ -257,7 +291,7 @@ def main():
             if "smoothing" in parts:
                 compare_smoothing(sessions)
             if "clicking" in parts:
-                compare_clicking(traits)
+                compare_clicking(traits, name == "real")
         modes.ROOT = picture_root
 
 

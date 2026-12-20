@@ -19,28 +19,28 @@ class Fixation:
         self.reset()
 
     def reset(self):
-        self.centre, self.age, self.t = None, 0.0, None
+        self.center, self.age, self.t = None, 0.0, None
         self.recent = deque(maxlen=8)
 
     def __call__(self, x, t):
         x = np.asarray(x, float)
         self.recent.append(x)
-        if self.centre is None:
-            self.centre, self.t = x, t
+        if self.center is None:
+            self.center, self.t = x, t
             return x
         dt, self.t = t - self.t, t
         for count, limit in ((3, self.far), (8, self.near)):  # big jumps show in 3 samples, small ones in 8
             samples = list(self.recent)
-            moved = np.linalg.norm(np.median(samples[-count:], axis=0) - self.centre) > limit
+            moved = np.linalg.norm(np.median(samples[-count:], axis=0) - self.center) > limit
             if len(samples) >= count and moved:
                 # land on the newest samples only; older ones may still be from before the jump
-                self.centre, self.age = np.median(samples[-3:], axis=0), 3 * dt
+                self.center, self.age = np.median(samples[-3:], axis=0), 3 * dt
                 self.recent = deque(samples[-3:], maxlen=self.recent.maxlen)
-                return self.centre
-        if np.linalg.norm(x - self.centre) < self.far:
+                return self.center
+        if np.linalg.norm(x - self.center) < self.far:
             self.age = min(self.age + dt, self.MEMORY)
-            self.centre = self.centre + dt / (self.age + dt) * (x - self.centre)
-        return self.centre
+            self.center = self.center + dt / (self.age + dt) * (x - self.center)
+        return self.center
 
 
 class Blink:
@@ -79,11 +79,11 @@ class Dwell:
         self.reset()
 
     def reset(self):
-        self.centre, self.start, self.fired = None, 0, False
+        self.center, self.start, self.fired = None, 0, False
 
     def __call__(self, p, t):
-        if self.centre is None or np.linalg.norm(p - self.centre) > self.radius:
-            self.centre, self.start, self.fired = np.array(p), t, False
+        if self.center is None or np.linalg.norm(p - self.center) > self.radius:
+            self.center, self.start, self.fired = np.array(p), t, False
         if self.fired or t - self.start < self.seconds:
             return False
         self.fired = True

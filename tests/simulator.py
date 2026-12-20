@@ -128,7 +128,7 @@ class Mac:
         x, y, w, h = (int(v) for v in region)
         return self.picture[y:y + h, x:x + w] if self.see else None
 
-    def buttons(self, region):
+    def buttons(self, region, near):
         return self.boxes
 
     def GlobalKeys(self, on_key):

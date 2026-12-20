@@ -7,19 +7,18 @@ from collections import namedtuple
 
 import numpy as np
 
-# MediaPipe landmark numbers: (iris centre, two eye corners, upper lid, lower lid)
+# MediaPipe landmark numbers: (iris center, two eye corners, upper lid, lower lid)
 EYES = ((468, 33, 133, 159, 145), (473, 263, 362, 386, 374))
 
 MP_HALF_FOV = math.radians(31.5)  # MediaPipe assumes every camera sees 63 degrees vertically
 CAMERA_HFOV = 65.0                # typical laptop webcam; --distance replaces this guess with a measurement
 
-IRIS_R = 1.0    # cm, eyeball centre to iris centre
-CORNER_C = 0.9  # cm, eyeball centre back from the line joining the eye corners
+IRIS_R = 1.0    # cm, eyeball center to iris center
+CORNER_C = 0.9  # cm, eyeball center back from the line joining the eye corners
 
 # ex, ey: eye position (cm). d: distance (cm). ox, oy: iris offset from the eye-corner midpoint (cm).
 # fx, fy: direction the head faces. ear: eye aspect ratio = lid gap / eye width, small when closed.
-# irises: their pixel positions, only used to show the eyes on screen.
-Obs = namedtuple("Obs", "ex ey d ox oy fx fy ear irises", defaults=[None])
+Obs = namedtuple("Obs", "ex ey d ox oy fx fy ear")
 
 
 def observe(points, pose, w, h):
@@ -36,8 +35,7 @@ def observe(points, pose, w, h):
     mid, off = np.mean(mids, axis=0), np.mean(offs, axis=0)  # averaging both eyes cancels vergence and noise
     real_f = w / 2 / math.tan(math.radians(CAMERA_HFOV / 2))
     return Obs((mid[0] - w / 2) / px_per_cm, -(mid[1] - h / 2) / px_per_cm, z * real_f / f,
-               off[0], -off[1], pose[0, 2], pose[1, 2], float(np.mean(ears)),
-               np.array([points[e[0]] for e in EYES]))
+               off[0], -off[1], pose[0, 2], pose[1, 2], float(np.mean(ears)))
 
 
 # ---------------------------------------------------------------- calibration
@@ -68,7 +66,7 @@ class Calibration:
         A, Y = np.array([basis(o) for o in obs]), np.asarray(targets_cm, float)
         g = np.asarray(groups)
         weight = np.array([1 / np.sqrt(np.sum(g == k)) for k in g])[:, None]  # every dot counts equally
-        # Pick the regularisation by predicting each dot from the others.
+        # Pick the regularization by predicting each dot from the others.
         errs = {}
         for lam in (.01, .1, 1, 10, 100):
             errs[lam] = np.mean([

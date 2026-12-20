@@ -1,4 +1,4 @@
-"""The screens and modes: calibrate, practise, eye cursor, accuracy test, heatmap."""
+"""The screens and modes: calibrate, practice, eye cursor, accuracy test, heatmap."""
 import time
 from pathlib import Path
 
@@ -34,40 +34,28 @@ def heat_overlay(image, seconds, sigma):
     if heat.max() <= 0:
         return image.copy()
     heat /= heat.max()
-    colour = cv2.applyColorMap((heat * 255).astype(np.uint8), cv2.COLORMAP_TURBO)
+    color = cv2.applyColorMap((heat * 255).astype(np.uint8), cv2.COLORMAP_TURBO)
     alpha = (.65 * np.clip(heat * 2.5, 0, 1))[..., None]
-    return (image * (1 - alpha) + colour * alpha).astype(np.uint8)
-
-
-def eye_strip(frame, irises, w, h):
-    """Mirrored close-up of both eyes with the detected irises circled, for demo recordings."""
-    centre, gap = irises.mean(0), np.linalg.norm(irises[0] - irises[1])
-    k = w / (2.1 * gap)
-    M = np.array([[-k, 0, w / 2 + k * centre[0]], [0, k, h / 2 - k * centre[1]]])
-    strip = cv2.warpAffine(frame, M, (w, h), flags=cv2.INTER_CUBIC)
-    for x, y in irises @ M[:, :2].T + M[:, 2]:
-        cv2.circle(strip, (int(x), int(y)), int(.1 * k * gap), ACCENT, 2, cv2.LINE_AA)
-    return strip
+    return (image * (1 - alpha) + color * alpha).astype(np.uint8)
 
 
 class App:
     """Runs the modes. `sense` and `system` (normally the mac module) are passed in so tests can simulate them."""
 
-    def __init__(self, sense, system, distance=None, image=None, show_eyes=False):
+    def __init__(self, sense, system, distance=None, image=None):
         self.sense, self.system = sense, system
         (self.w, self.h), self.ppcm, self.notch = system.display()
         self.area = 0, self.notch, self.w, self.h - self.notch
-        self.distance, self.image, self.show_eyes = distance, image, show_eyes
+        self.distance, self.image = distance, image
         self.screen = system.Window(0, 0, self.w, self.h)
         self.zoom = system.Window(0, 0, self.w, self.h, overlay=True)
-        self.panel_h = 254 if show_eyes else 104
-        self.panel = system.Window(self.w - 440, self.h - 100 - self.panel_h, 420, self.panel_h, overlay=True)
+        self.panel = system.Window(self.w - 440, self.h - 204, 420, 104, overlay=True)
         self.control = Control(system.Mouse())
         self.blank = np.full((self.h, self.w, 3), BG, np.uint8)
         self.d_scale, self.tracker, self.clicks = 1.0, None, "blink"
         self.target = None  # where the user is asked to look, if anywhere
 
-    # screen points <-> cm in the camera frame. Assumes the camera sits at the top centre of the screen;
+    # screen points <-> cm in the camera frame. Assumes the camera sits at the top center of the screen;
     # calibration absorbs a moderate offset. x flips because the camera faces the user.
     def to_cm(self, p):
         return np.array([(self.w / 2 - p[0]) / self.ppcm, -p[1] / self.ppcm])
@@ -96,13 +84,13 @@ class App:
     def canvas(self):
         return self.blank.copy()  # filling it afresh every frame is slow
 
-    def text(self, img, s, x, y, size=.8, colour=FG, centre=False):
-        if centre:
+    def text(self, img, s, x, y, size=.8, color=FG, center=False):
+        if center:
             x -= cv2.getTextSize(s, cv2.FONT_HERSHEY_SIMPLEX, size, 1)[0][0] / 2
-        cv2.putText(img, s, (int(x), int(y)), cv2.FONT_HERSHEY_SIMPLEX, size, colour, 1, cv2.LINE_AA)
+        cv2.putText(img, s, (int(x), int(y)), cv2.FONT_HERSHEY_SIMPLEX, size, color, 1, cv2.LINE_AA)
 
-    def circle(self, img, p, r, colour, thick=-1):
-        cv2.circle(img, (int(p[0]), int(p[1])), int(r), colour, thick, cv2.LINE_AA)
+    def circle(self, img, p, r, color, thick=-1):
+        cv2.circle(img, (int(p[0]), int(p[1])), int(r), color, thick, cv2.LINE_AA)
 
     # --------------------------------------------------------- calibration
     def watch_dot(self, p, label, seconds, take, settle=SETTLE):
@@ -188,7 +176,7 @@ class App:
             self.tracker.restart()  # the picture just changed under their eyes
         return p
 
-    def practise(self, seed=None):
+    def practice(self, seed=None):
         """Twelve buttons of three sizes to hit with the eyes. Touches nothing outside this window."""
         rng = np.random.default_rng(seed)
         sizes = [(150, 64), (92, 42), (50, 34)]
@@ -210,7 +198,7 @@ class App:
             x, y, w, h = (int(v) for v in region)
             return board(goal)[y:y + h, x:x + w]
 
-        picker = Picker(self.area, capture, lambda region: boxes)
+        picker = Picker(self.area, capture, lambda area, near: boxes)
         hits, times, flash = {s: [] for s in sizes}, [], None
         self.tracker.reset()
         start = None
@@ -222,9 +210,9 @@ class App:
                 if key == "b":
                     self.next_clicks()
                 g = self.tracker(o, t)
-                centre = (x + w / 2, y + h / 2)
+                center = (x + w / 2, y + h / 2)
                 p = self.pick(picker, t, g)
-                self.target = picker.zoomed(*centre) if picker.open else centre
+                self.target = picker.zoomed(*center) if picker.open else center
                 img = board(goal)
                 if picker.open:
                     picker.draw(img)
@@ -272,7 +260,7 @@ class App:
             else:
                 (leave if name == "menu" else pending).append(name)
 
-        picker = Picker(self.area, self.system.capture, self.system.buttons)
+        picker = self.picker = Picker(self.area, self.system.capture, self.system.buttons)
         keys = self.system.GlobalKeys(on_key)
         self.tracker.reset()
         self.control.stop("off")
@@ -306,7 +294,7 @@ class App:
                     self.control.click(p)
                 elif g and not picker.open:
                     self.control.move(self.to_px(g.point))
-                self.panel.show(self.status(o, close_up))
+                self.panel.show(self.status(close_up))
         finally:
             self.control.stop("off")
             keys.stopped = True
@@ -314,17 +302,15 @@ class App:
             self.panel.hide()
             self.screen.open()
 
-    def status(self, o, close_up):
+    def status(self, close_up):
         """The small always-visible panel."""
-        img = np.full((self.panel_h, 420, 3), BG, np.uint8)
+        img = np.full((104, 420, 3), BG, np.uint8)
         self.circle(img, (22, 24), 8, GOOD if self.control.on else DIM)
         self.text(img, f"Eye cursor {self.control.why}", 40, 31, .6)
         keys = "Control+Option+G on/off   Esc: stop"
         self.text(img, keys if close_up else "No close-up: allow Screen Recording, restart Terminal", 14, 60, .48,
                   DIM if close_up else BAD)
         self.text(img, f"Control+Option  B: clicks = {self.clicks}   M: menu", 14, 86, .48, DIM)
-        if self.show_eyes and o:
-            img[104:] = eye_strip(self.frame, o.irises, 420, self.panel_h - 104)
         return img
 
     # ---------------------------------------------------------- other modes
@@ -416,7 +402,7 @@ class App:
         self.notice = ("Press 1 to calibrate. Sit comfortably, light on your face, screen at arm's length.", FG)
         self.load()
         modes = {"1": ("Calibrate (about 25 s)", self.calibrate), "2": ("Touch up (one dot)", self.touch_up),
-                 "3": ("Practise clicking", self.practise), "4": ("Eye cursor", self.cursor),
+                 "3": ("Practice clicking", self.practice), "4": ("Eye cursor", self.cursor),
                  "5": ("Accuracy test", self.accuracy), "6": ("Heatmap", self.heatmap)}
         self.screen.open()
         while True:

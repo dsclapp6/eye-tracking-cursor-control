@@ -102,7 +102,7 @@ CLICKABLE = {"AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton
              "AXMenuBarItem", "AXTextField", "AXTextArea", "AXComboBox", "AXDockItem", "AXDisclosureTriangle"}
 
 
-def buttons(region, step=24, budget=.3):
+def buttons(region, near, step=24, budget=.3):
     """Boxes of clickable things in a region, from macOS Accessibility. Apps that expose nothing give []."""
     def read(element, name):
         return AX.AXUIElementCopyAttributeValue(element, name, None)[1]
@@ -110,9 +110,9 @@ def buttons(region, step=24, budget=.3):
     x0, y0, w, h = region
     system, found, stop_at = AX.AXUIElementCreateSystemWide(), {}, time.perf_counter() + budget
     AX.AXUIElementSetMessagingTimeout(system, .05)  # a hung app must not freeze the cursor
-    # probe from the middle outwards, where the target most likely is, until time runs out
+    # probe outwards from the gaze, where the target most likely is, until time runs out
     xs, ys = np.arange(x0 + step / 2, x0 + w, step), np.arange(y0 + step / 2, y0 + h, step)
-    grid = sorted(((x, y) for x in xs for y in ys), key=lambda p: np.hypot(p[0] - x0 - w / 2, p[1] - y0 - h / 2))
+    grid = sorted(((x, y) for x in xs for y in ys), key=lambda p: np.hypot(p[0] - near[0], p[1] - near[1]))
     for x, y in grid:
         if time.perf_counter() > stop_at:
             break

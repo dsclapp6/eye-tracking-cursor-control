@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 300" font-family="Helvetica, Arial, sans-serif" font-size="15">
   <rect width="800" height="300" fill="#faf9f6"/>
   <g stroke="#b9b4aa" fill="none"><rect x="30" y="50" width="340" height="190" rx="6"/><rect x="430" y="50" width="340" height="190" rx="6"/></g>
-  <g fill="#23211e"><text x="30" y="34" font-weight="bold">On the page</text><text x="430" y="34" font-weight="bold">In the 4x close-up</text></g>
+  <g fill="#23211e"><text x="30" y="34" font-weight="bold">On the page</text><text x="430" y="34" font-weight="bold">In the 6x close-up</text></g>
   <g fill="#3b6ea5"><rect x="180" y="133" width="40" height="18" rx="3"/><rect x="180" y="160" width="40" height="18" rx="3"/><rect x="180" y="106" width="40" height="18" rx="3"/></g>
-  <g fill="#3b6ea5"><rect x="520" y="106" width="160" height="72" rx="12"/><path d="M520 51h160v7a12 12 0 0 1-12 12h-136a12 12 0 0 1-12-12z"/><path d="M520 239h160v-13a12 12 0 0 0-12-12h-136a12 12 0 0 0-12 12z"/></g>
+  <g fill="#3b6ea5"><rect x="480" y="88" width="240" height="108" rx="18"/></g>
   <g fill="#e8833a" fill-opacity=".25" stroke="#e8833a" stroke-width="2"><circle cx="200" cy="142" r="38"/><circle cx="600" cy="142" r="38"/></g>
   <g fill="#23211e"><text x="30" y="266">The gaze could be anywhere in the orange circle:</text><text x="30" y="286">it touches three buttons.</text><text x="430" y="266">The circle is the same size, but the buttons</text><text x="430" y="286">are bigger. Now it touches only one.</text></g>
 </svg>

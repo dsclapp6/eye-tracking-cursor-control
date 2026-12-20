@@ -34,7 +34,6 @@ def main():
     ap.add_argument("camera", nargs="?", type=int, default=0, help="camera number (default 0)")
     ap.add_argument("--distance", type=float, metavar="CM", help="measured eye-to-screen distance")
     ap.add_argument("--image", default=str(ROOT / "assets" / "sample_page.png"), help="picture for the heatmap")
-    ap.add_argument("--show-eyes", action="store_true", help="show your eyes in the status panel, for a demo video")
     args = ap.parse_args()
     if args.distance is not None and not 20 <= args.distance <= 200:
         ap.error("--distance is in cm and should be between 20 and 200")
@@ -43,7 +42,7 @@ def main():
         ap.error(f"cannot read image {args.image}")
     sense = camera(args.camera)  # before any window opens, or it would cover the permission prompt
     try:
-        App(sense, mac, args.distance, image, args.show_eyes).run()
+        App(sense, mac, args.distance, image).run()
     except KeyboardInterrupt:  # Ctrl+C in the terminal
         pass
 
