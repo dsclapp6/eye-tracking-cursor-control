@@ -18,7 +18,7 @@ With nine photos, the best person averaged 3.2 cm and the worst 7.1 cm. Hiding t
 
 ## Clicking, with simulated people
 
-Clicking needs someone who reacts to the screen, so this test uses simulated people. In the last column their errors are as large as in the real photos. They are still a stand-in: use the numbers to compare methods.
+Clicking needs someone who reacts to the screen, so this test uses simulated people. In the last two columns their errors are as large as in the real photos. They are still a stand-in: use the numbers to compare methods.
 
 | 96 clicks per row, on buttons 1 to 3 cm wide | Hit, small errors | Hit, real-sized errors | Seconds each, real-sized |
 |---|---|---|---|
