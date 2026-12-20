@@ -96,6 +96,17 @@ Three of these taught me something.
 
 Rerunning the steadying comparison gave 0.51 cm of shake where it had said 0.86 cm before. Nothing in the program was different. The comparison reused people who had already sat through another test, so the random jitter was different, and 12 recordings were too few to even it out. Each comparison now gets fresh people, and this one uses 192 recordings. The order of the methods held; the old figures for rough people (1.02 and 0.37 seconds for the two jumps) became 0.81 and 0.30.
 
+### Moving it into a web page
+
+The website runs the same method in JavaScript. A rewrite can go wrong in small ways that nobody notices, so a test feeds both versions the same input. They gave the same calibration, cursor path and 44 clicks for six simulated people, and the same gaze points for 7,500 real photos.
+
+- **The close-up was too close.** Enlarging 4 times filled the view with one blank piano key. The page has big buttons, so 2.5 times is enough.
+- **The library phones home here too.** The browser version of the face library also tries to send usage statistics to Google. The page has a security policy, a list of addresses it may contact, and that list holds only the site itself. I watched the browser refuse the request, and the face finder carried on.
+- **A browser does not know how big your screen is.** The page assumes a typical size, so the error it shows you in centimeters is approximate.
+- **My test clicked at random.** On a busy computer, a blink that should last 0.45 seconds took anything up to several. I gave the test page its own clock, which moves one video frame at a time, and the results stopped depending on the computer.
+
+The whole visit, from calibration to the game, has been tested with simulated eye measurements. The face finder was tested with one real photo. Nobody has sat in front of it yet, and it has only run in Chrome's engine, not in Safari or Firefox.
+
 ### Looking up and down (still open)
 
 On the real photos the typical miss is 3.0 cm up and down against 2.2 cm sideways. The eyelids cover the top and bottom of the iris, and the eye opening is much wider than it is tall, so there is less to measure. More calibration dots help: with 27 photos instead of nine, the miss falls from 4.5 to 3.3 cm overall. But nobody wants to look at 27 dots before using a mouse, so I kept nine.

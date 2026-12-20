@@ -2,6 +2,8 @@
 
 Move and click the Mac cursor with your eyes, using only the built-in webcam.
 
+**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** It steers a pretend desktop and a small game, and the camera picture never leaves your device.
+
 [![A looping preview: scattered purple dots show the raw gaze, the cursor holds still among them, and a long blink opens a close-up of the button being looked at](demo/demo.webp)](demo/demo.mp4)
 
 Each purple dot is where the program thinks the eyes point in one video frame. They scatter, because a webcam can only tell roughly where you are looking. The cursor holds still among them. A long blink opens a 6x close-up, the aim is pulled onto the nearest button, and a second long blink clicks.
@@ -106,6 +108,17 @@ For rough people this project is the steadiest of these and also the slowest on 
 
 `python -m benchmarks.compare` and `python -m benchmarks.real_faces` reproduce these numbers.
 
+## The website
+
+[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. Its buttons are bigger, so its close-up enlarges 2.5 times instead of 6.
+
+```bash
+python3 -m http.server 8000 --directory web
+.venv/bin/python -m tests.web_parity
+```
+
+The first command serves the site at `localhost:8000`. The second needs Node.js and checks that both versions give the same answers.
+
 ## The story
 
 Looking one centimeter further along the screen turns your eye by about 0.2 millimeters. The [build log](BUILD_LOG.md) tells how a blurry webcam can still click a button, and which good ideas made it worse.
@@ -114,7 +127,7 @@ Looking one centimeter further along the screen turns your eye by about 0.2 mill
 
 **Built here:** the gaze geometry, calibration, steadying, blink detection, close-up, pull onto buttons, safety rules, heatmap, macOS windows and keys, and the simulated person.
 
-**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT).
+**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the font [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
 
 **Data:** accuracy was measured on [MPIIFaceGaze](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) by Zhang, Sugano, Fritz and Bulling (CVPRW 2017, CC BY-NC-SA 4.0). None of it is in this repo. The self-check downloads NASA's public-domain portrait of astronaut Eileen Collins. The demo page and figures were made here.
 

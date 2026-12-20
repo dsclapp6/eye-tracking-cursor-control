@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eye Cursor: steer a cursor with your eyes</title>
+<meta name="description" content="Steer a pretend desktop and catch moths with your eyes, using only a webcam. Everything runs in your browser.">
+<meta name="theme-color" content="#17122b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="familjen.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <a class="name" href="/"><img src="icon.svg" alt="" width="30" height="30">Eye Cursor</a>
+  <nav><a href="#how">How it works</a><a href="#accuracy">Accuracy</a><a href="https://github.com/dsclapp6/eye-tracking-cursor-control">Code</a></nav>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Steer a cursor with your eyes</h1>
+    <p>Look at something, shut your eyes for half a second, and it clicks. All it needs is a webcam, and the picture never leaves your device.</p>
+    <div class="buttons">
+      <button id="camera" class="main">Use my eyes</button>
+      <button id="mouse">Without a camera</button>
+    </div>
+  </div>
+
+  <div id="stage" data-scene="dusk">
+    <div id="desk">
+      <svg class="scenery" viewBox="0 0 1200 750" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <rect class="sky" width="1200" height="750"/>
+        <circle class="moon" cx="905" cy="190" r="74"/>
+        <path class="far" d="M0 455 170 350l140 86 205-160 178 150 160-92 180 120 167-84v420H0z"/>
+        <path class="mid" d="M0 560q150-96 310-34t330-12 290 8 270-44v272H0z"/>
+        <path class="near" d="M0 662q210-70 420-22t400-8 380-6v124H0z"/>
+        <path class="reeds" d="M96 750q-4-96-20-150M120 750q4-120 14-176M146 750q8-70 30-116M1046 750q-4-90-24-132M1074 750q2-110 8-164M1100 750q8-80 26-120"/>
+      </svg>
+      <div class="dock">
+        <button data-app="piano" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#f7f2ff" d="M6 14h52v38H6z"/><path stroke="#2a2146" stroke-width="2" d="M19 14v38M32 14v38M45 14v38"/><path fill="#2a2146" d="M15 14h8v22h-8zM28 14h8v22h-8zM41 14h8v22h-8z"/></svg>Piano</button>
+        <button data-app="scenes" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#f3a683" d="M6 12h52v40H6z"/><circle cx="43" cy="25" r="7" fill="#ffd66b"/><path fill="#2c5f5a" d="m6 46 16-18 13 13 8-7 15 14v4H6z"/></svg>Scenes</button>
+        <button data-app="moths" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="#ffd66b"/><path fill="#2a2146" d="M31 26C22 14 10 18 12 28s12 10 18 8c-6 4-9 12-4 15s6-6 6-11c0 5 1 14 6 11s2-11-4-15c6 2 16 2 18-8s-10-14-19-2z"/></svg>Moths</button>
+      </div>
+      <section class="window" id="piano" aria-label="Piano" hidden>
+        <div class="bar"><span>Piano</span><button class="close" data-close data-click aria-label="Close the piano">Close</button></div>
+        <div class="keys"></div>
+      </section>
+      <section class="window" id="scenes" aria-label="Scenes" hidden>
+        <div class="bar"><span>Pick a sky</span><button class="close" data-close data-click aria-label="Close the scenes">Close</button></div>
+        <div class="swatches">
+          <button data-scene="dusk" data-click>Dusk</button>
+          <button data-scene="dawn" data-click>Dawn</button>
+          <button data-scene="night" data-click>Night</button>
+        </div>
+      </section>
+    </div>
+    <canvas id="ink" role="img" aria-label="A pretend desktop, steered by gaze"></canvas>
+    <p id="source"></p>
+    <div id="hud">
+      <button id="clicks" aria-keyshortcuts="C">Click by: long blink</button>
+      <button id="recenter" aria-keyshortcuts="R">Recenter</button>
+      <button id="again">Calibrate</button>
+      <button id="pause">Pause</button>
+      <button id="desktop">Desktop</button>
+      <button id="leave" aria-keyshortcuts="Escape">Leave</button>
+    </div>
+    <p id="say" role="status"></p>
+    <div id="card" role="dialog" aria-modal="false" aria-labelledby="card-title" tabindex="-1" hidden></div>
+  </div>
+
+  <section id="how">
+    <h2>How it works</h2>
+    <ol>
+      <li><b>Find the eyes.</b> A ready-trained face model marks 478 points in each camera picture, including the edge of each iris, the colored ring.</li>
+      <li><b>Learn your eyes.</b> While you look at nine lamps, the page measures how far your irises sit from the middle of your eyes. It starts from the geometry of an eyeball, and your looks correct it. The direction of your head helps too.</li>
+      <li><b>Hold still.</b> Eyes rest, then jump. The cursor averages while they rest, and jumps when several pictures in a row agree.</li>
+      <li><b>Click in two steps.</b> The first long blink enlarges the area you were looking at, and the second one clicks. The error stays the same size while the buttons grow.</li>
+    </ol>
+    <p>It mostly follows your eyes, not your head. On real photos, hiding the irises from the program nearly doubled its error.</p>
+  </section>
+
+  <section id="accuracy">
+    <h2>How accurate is it?</h2>
+    <p>Measured on 37,667 real laptop-webcam photos of 15 people, where the true gaze point is known (the public <a href="https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation">MPIIFaceGaze</a> set):</p>
+    <table>
+      <thead><tr><th>Calibrated with nine photos</th><th>Typical miss</th></tr></thead>
+      <tbody>
+        <tr><td>This method</td><td><b>4.5 cm</b> (4.3°)</td></tr>
+        <tr><td>Best person, worst person</td><td>3.2 cm, 7.1 cm</td></tr>
+        <tr><td>Irises hidden, so only the head helps</td><td>8.4 cm</td></tr>
+        <tr><td>Always guessing the same spot</td><td>9.1 cm</td></tr>
+      </tbody>
+    </table>
+    <p>Those photos were taken over whole days, with people moving in between, so I expect one sitting here to be easier. <b>It has not been measured on people using this page.</b> After calibrating, the page tells you your own number.</p>
+    <h3>What makes it worse</h3>
+    <ul>
+      <li>A dark face, or a bright window behind you. Light from the front works best.</li>
+      <li>Glare on glasses. Tilt the screen until the reflection leaves your eyes.</li>
+      <li>Moving after calibrating. Press Recenter and look at one lamp.</li>
+      <li>A small phone held in the hand, because it moves with you. Prop it up.</li>
+    </ul>
+    <p>This is a personal project and not a medical or assistive device. Steering with your eyes is tiring, so take breaks.</p>
+  </section>
+
+  <section id="private">
+    <h2>Your camera stays yours</h2>
+    <p>Camera pictures are used for a moment in your browser's memory, then dropped. Nothing is recorded, stored or sent: there is no server, cookie or tracking here. The face library would normally send usage statistics to Google. This page's security policy forbids it to contact anyone.</p>
+    <p>The real app steers a Mac's own cursor. Its <a href="https://github.com/dsclapp6/eye-tracking-cursor-control">code</a> and the story of <a href="https://github.com/dsclapp6/eye-tracking-cursor-control/blob/main/BUILD_LOG.md">what went wrong on the way</a> are on GitHub.</p>
+  </section>
+</main>
+
+<footer><a href="https://darioushclapp.com">darioushclapp.com</a><a href="https://github.com/dsclapp6/eye-tracking-cursor-control">GitHub</a><a href="licenses.txt">Licenses</a></footer>
+</body>
+</html>
