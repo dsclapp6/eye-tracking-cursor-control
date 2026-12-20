@@ -1,5 +1,5 @@
 // The page: a pretend desktop and a minigame, steered by simulated eyes, by the mouse, or by a webcam.
-import { Calibration, clean, degrees, mean, median } from "./gaze.js";
+import { Calibration, clean, degrees, grade, mean, median } from "./gaze.js";
 import { Moths } from "./moths.js";
 import { Picker, Tracker } from "./pointer.js";
 import { PretendEyes, Visitor, pretend } from "./sim.js";
@@ -514,13 +514,18 @@ async function test() {
       [["Calibrate again", calibrate], ["Leave", leave]]);
   }
   missed = mean(results.map((r) => r.cm));
-  const poor = missed > 5, go = (action) => () => { task = null; action(); };
+  const middle = toCm([W / 2, H / 2]);
+  const guess = mean(results.map(({ spot }) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
+  const verdict = grade(missed, guess), poor = verdict === "useless" || verdict === "rough", go = (action) => () => { task = null; action(); };
   const buttons = [["Catch moths", go(playMoths)], ["Open the desktop", go(toDesktop)], ["Calibrate again", calibrate]];
   showCard("Your error", `<p class="big">${missed.toFixed(1)} cm</p>
     <p>On average I was off by about ${missed.toFixed(1)} cm on your screen, or ${mean(results.map((r) => r.deg)).toFixed(1)}° of eye movement.
     The browser can't tell how big your screen is, so this assumes a typical one.</p>
-    <p>${poor ? "That is rough. More light on your face, less glare on glasses and a steady head all help. The game will still work."
-      : missed < 2.5 ? "That is very good for a webcam." : "That is normal for a webcam. On real photos of 15 people the average was 4.5 cm."}</p>`,
+    <p>Always guessing the middle of this screen would miss by ${guess.toFixed(1)} cm. ${{
+      useless: "So I could not really follow your eyes. More light on your face, less glare on glasses and coming closer can help. Then calibrate again.",
+      rough: "So that is rough. More light on your face, less glare on glasses and a steady head all help.",
+      normal: "So I can follow your eyes about as well as a webcam usually allows.",
+      good: "So that is very good for a webcam." }[verdict]}</p>`,
     poor ? [buttons[2], buttons[0], buttons[1]] : buttons);
 }
 

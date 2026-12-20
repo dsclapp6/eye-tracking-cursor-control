@@ -20,12 +20,13 @@ from eye_cursor.tracking import Tracker
 BOXES = [(100, 100, 120, 60), (300, 120, 60, 40), (700, 500, 200, 120), (1300, 900, 80, 50)]
 SCRIPT = """
 import fs from "node:fs";
-import { observe, Calibration } from "./gaze.js";
+import { observe, Calibration, grade } from "./gaze.js";
 import { Tracker, Picker } from "./pointer.js";
 const data = JSON.parse(fs.readFileSync(0)), keys = ["ex", "ey", "d", "ox", "oy", "fx", "fy", "ear"];
 const obs = (row) => row && Object.fromEntries(keys.map((k, i) => [k, row[i]]));
 const boxes = data.boxes.map(([x, y, w, h]) => ({ x, y, w, h }));
 console.log(JSON.stringify({
+  grades: [[2.9, 2.9], [2.2, 2.9], [1.4, 2.9], [.6, 2.9], [6.7, 8], [5.2, 9], [4.5, 9.1], [2, 8]].map((g) => grade(...g)),
   faces: data.faces.map(({ points, pose, w, h }) => { const o = observe(points, pose, w, h); return keys.map((k) => o[k]); }),
   people: data.people.map(({ rows, targets, groups, frames, tests }) => {
     const fit = new Calibration(rows.map((r, i) => ({ o: obs(r), target: targets[i], group: groups[i] })));
@@ -114,6 +115,8 @@ def simulated():
         people = [record(seed, PEOPLE[kind]) for kind in ("tidy", "rough") for seed in range(3)]
     js = ask_node(dict(faces=faces, boxes=BOXES, people=[person_data(*p) for p in people]))
     same("observe", seen, js["faces"])
+    # a phone and then a laptop: eyes that never move must not be praised because the screen is small
+    assert js["grades"] == ["useless", "rough", "normal", "good", "useless", "rough", "normal", "good"], js["grades"]
     clicks = 0
     for i, ((obs, targets, groups, frames), theirs) in enumerate(zip(people, js["people"])):
         fit = Calibration(obs, targets, groups)

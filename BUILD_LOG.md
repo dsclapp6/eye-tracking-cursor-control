@@ -116,7 +116,7 @@ The earlier report had found the same miss in the first demo, so I looked for a 
 
 #### The self-check
 
-It replaced the whole Mac part with a stand-in, so it could not notice a wrong key code for Esc or a mouse button that is pressed and never released. It now builds the real Mac events and reads them, without sending them.
+It replaced the whole Mac part with a stand-in, so it could not notice a wrong key code for Esc or a mouse button that is pressed and never released. It now builds the real Mac events and reads them, without sending them. A second round of testing found one more gap: removing the fix for narrow eyes went unnoticed. The check now calibrates a narrow-eyed simulated person too.
 
 ### The numbers changed with the order of the tests
 
@@ -129,6 +129,7 @@ The website runs the same method in JavaScript. A rewrite can go wrong in small 
 - **The close-up was too close.** Enlarging 4 times filled the view with one blank piano key. The page has big buttons, so 2.5 times is enough.
 - **The library phones home here too.** The browser version of the face library also tries to send usage statistics to Google. The page has a security policy, a list of addresses it may contact, and that list holds only the site itself. I watched the browser refuse the request, and the face finder carried on.
 - **A browser does not know how big your screen is.** The page assumes a typical size, so the error it shows you in centimeters is approximate.
+- **It praised eyes that never moved.** On a phone, a tester's fake eyes that stared at one spot were told their 2.9 cm miss was normal. Every miss is small on a small screen. The page now compares your miss with what always guessing the middle of that screen would score, and says so when it is hardly better.
 - **My test clicked at random.** On a busy computer, a blink that should last 0.45 seconds took anything up to several. I gave the test page its own clock, which moves one video frame at a time, and the results stopped depending on the computer.
 
 The whole visit, from calibration to the game, has been tested with simulated eye measurements. The face finder was tested with one real photo. Nobody has sat in front of it yet, and it has only run in Chrome's engine, not in Safari or Firefox.

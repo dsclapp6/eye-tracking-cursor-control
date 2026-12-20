@@ -189,6 +189,21 @@ def test_saved_file():
     print("ok  damaged calibration files are reported and kept")
 
 
+def test_narrow_eyes():
+    """Calibrating must teach the app how open this person's eyes are, or it takes narrow ones for shut."""
+    app, person, _ = make(1, lids=.54)
+    calibrate(app, person)
+    app.load()  # the saved file must bring it back too
+    assert .1 < app.tracker.calibration.ear < .2, app.tracker.calibration.ear
+    person.look, person.natural_blinks, seen = (756, 500), False, []
+    for i in range(180):
+        person.face, person.shut = not 60 <= i < 90, 90 <= i < 96  # leaves, and returns in mid-blink
+        t, o, _ = person()
+        seen.append(app.tracker(o, t) is not None)
+    assert all(seen[:60]) and all(seen[105:]), "narrow eyes were taken for shut"
+    print("ok  narrow eyes keep working after calibration, also when they return in mid-blink")
+
+
 def test_practice():
     from benchmarks.compare import play
     app, person, _ = make(1)
@@ -396,7 +411,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         modes.ROOT = Path(tmp)  # keep the user's own calibration and heatmaps out of this
         for test in (test_parts, test_blinks, test_directions, test_picker, test_accuracy, test_saved_file,
-                     test_practice, test_cursor, test_heatmap_and_menu, test_mac, test_start, test_real_face):
+                     test_narrow_eyes, test_practice, test_cursor, test_heatmap_and_menu, test_mac, test_start, test_real_face):
             test()
     print("\nSelf-check passed. Live accuracy needs a person: run the accuracy test in the app.")
 

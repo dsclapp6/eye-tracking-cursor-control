@@ -26,10 +26,11 @@ def rotation(yaw, pitch, roll):
 class Person:
     """Looks at app.target (or self.look) with human-like delay, head sway, blinks and landmark errors."""
 
-    def __init__(self, seed=0, noise=1.0, bend=0.0):
-        """noise: frame-to-frame landmark error. bend: error that varies with where they look, in cm of iris."""
+    def __init__(self, seed=0, noise=1.0, bend=0.0, lids=1.0):
+        """noise: frame-to-frame landmark error. bend: error that varies with where they look, in cm of iris.
+        lids: how open the eyes are, compared with ordinary ones."""
         self.rng = np.random.default_rng(seed)
-        self.noise, self.bend = noise, bend
+        self.noise, self.bend, self.lids = noise, bend, lids
         self.t, self.app, self.look, self.eye_px = 0.0, None, None, np.array([756., 500.])
         self.r, self.c = 1.0 + self.rng.normal(0, .06), .8 + self.rng.normal(0, .06)
         self.kappa = self.rng.normal(0, math.radians(2), 2)  # line of sight is not the eyeball's axis
@@ -77,7 +78,7 @@ class Person:
             rest = R[:, 2]
             g[:2] = rest[:2] + self.shrink * (g[:2] - rest[:2])
             mid = ball + R @ [0, 0, self.c]
-            lid = .03 if shut else .42 + .25 * (g[1] - rest[1])
+            lid = .03 if shut else self.lids * (.42 + .25 * (g[1] - rest[1]))
             noise = lambda: self.rng.normal(0, .006 * self.noise, 3)
             points[iris] = proj(ball + self.r * g + noise() + [*(self.drift + bent), 0] - ([0, .15, 0] if shut else 0))
             for i, at in ((a, [-1.5, 0, 0]), (b, [1.5, 0, 0]), (up, [0, lid, 0]), (low, [0, -lid, 0])):

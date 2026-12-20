@@ -122,3 +122,9 @@ export function degrees(a, b, eye) {
   const cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
   return Math.atan2(Math.hypot(...cross), dot(u, v)) * 180 / Math.PI;
 }
+
+/** How good is a miss of `missed` cm, when always guessing the middle of this screen would miss by `guess` cm?
+ *  A small screen makes every miss small, so centimeters alone would praise a useless calibration.
+ *  On real photos of 15 people the ratio was about a half (4.5 and 9.1 cm). */
+export const grade = (missed, guess) =>
+  (missed > .8 * guess ? "useless" : missed > 5 || missed > .6 * guess ? "rough" : missed < 2.5 && missed < .3 * guess ? "good" : "normal");
