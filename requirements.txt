@@ -1,0 +1,7 @@
+mediapipe==1.5.0
+numpy==2.5.5
+opencv-contrib-python==5.1.0.95
+pyobjc-core==13.1
+pyobjc-framework-ApplicationServices==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1

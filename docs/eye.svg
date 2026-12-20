@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 270" font-family="Helvetica, Arial, sans-serif" font-size="15">
+  <rect width="800" height="270" fill="#faf9f6"/>
+  <circle cx="130" cy="130" r="80" fill="#fff" stroke="#23211e" stroke-width="2"/>
+  <path d="M207 106 A80 80 0 0 1 207 154" fill="none" stroke="#3b6ea5" stroke-width="9"/>
+  <g stroke="#e8833a" stroke-width="2" fill="none"><path d="M130 130 L690 130"/><path d="M130 130 L690 70" stroke-dasharray="7 5"/></g>
+  <path d="M690 30 V230" stroke="#23211e" stroke-width="6"/>
+  <g fill="#23211e"><text x="60" y="240">Eyeball, about 1.2 cm in radius</text><text x="640" y="254">Screen, 58 cm away</text><text x="222" y="178" fill="#3b6ea5">The iris moves 0.2 mm ...</text><text x="500" y="62" fill="#b85f1c">... the gaze moves 1 cm</text></g>
+</svg>

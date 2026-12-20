@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.DS_Store
+
+# downloaded by run.sh
+models/
+
+# personal: calibration numbers, heatmaps and raw screen recordings
+calibration.npz
+heatmaps/
+*.mov
