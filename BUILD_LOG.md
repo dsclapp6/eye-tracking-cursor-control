@@ -132,6 +132,8 @@ The website runs the same method in JavaScript. A rewrite can go wrong in small 
 - **It praised eyes that never moved.** On a phone, a tester's fake eyes that stared at one spot were told their 2.9 cm miss was normal. Every miss is small on a small screen. The page now compares your miss with what always guessing the middle of that screen would score, and says so when it is hardly better.
 - **My test clicked at random.** On a busy computer, a blink that should last 0.45 seconds took anything up to several. I gave the test page its own clock, which moves one video frame at a time, and the results stopped depending on the computer.
 
+- **The first page explained too much.** It had 467 words around a small demo. The new one is a drawn eye that fills the screen. Its iris leaves the eye to become the calibration dot, then opens into the light you catch moths with. Every picture is made of lines that get thicker where it is bright, like the engraving on a banknote.
+
 The whole visit, from calibration to the game, has been tested with simulated eye measurements. The face finder was tested with one real photo. Nobody has sat in front of it yet, and it has only run in Chrome's engine, not in Safari or Firefox.
 
 ### Looking up and down (still open)

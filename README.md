@@ -8,7 +8,7 @@ Each purple dot is where the program thinks the eyes point in one video frame. T
 
 The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did. **Nobody has been measured using the app live yet.**
 
-**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** You steer a pretend desktop and a small game, and the camera picture never leaves your device.
+**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** You catch moths by looking at them, and the camera picture never leaves your device.
 
 ## How it works
 
@@ -112,7 +112,7 @@ Looking one centimeter further along the screen moves your iris by about 0.2 mil
 
 **Built here:** the gaze geometry, calibration, steadying, blink detection, close-up, pull onto buttons, safety rules, heatmap, macOS windows and keys, and the simulated person.
 
-**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the font [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
+**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the fonts [Gloock](https://github.com/duartp/gloock) and [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
 
 **Data:** accuracy was measured on [MPIIFaceGaze](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) by Zhang, Sugano, Fritz and Bulling (CVPRW 2017, CC BY-NC-SA 4.0). None of it is in this repo. The self-check downloads NASA's public-domain portrait of astronaut Eileen Collins. The demo page and the figures were made here; [`docs/figures.py`](docs/figures.py) draws the figures.
 

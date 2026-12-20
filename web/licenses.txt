@@ -1,5 +1,11 @@
 Eye Cursor, the code of this site: MIT License, Copyright (c) 2026 Darioush Clapp. Source: https://github.com/dsclapp6/eye-tracking-cursor-control
 
+=== Gloock (gloock.woff2, reduced to the characters used here) ===
+
+Copyright 2022 The Gloock Project Authors (https://github.com/duartp/gloock)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1, copied below under Familjen Grotesk.
+
 === Familjen Grotesk (familjen.woff2, reduced to the characters used here) ===
 
 Copyright 2021 The Familjen Grotesk Project Authors (https://github.com/Familjen-Sthlm/Familjen-Grotesk)
