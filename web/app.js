@@ -276,9 +276,11 @@ camera.video.muted = camera.video.playsInline = true;
 
 class Left extends Error {}
 
+let attempt = 0;
 async function useCamera() {
   if (mode === "camera") return;
   mode = "camera";
+  const mine = ++attempt, stale = () => mode !== "camera" || mine !== attempt; // left, or left and asked again
   [tracker, calibration, game, raws, cursor, home] = [null, null, null, [], null, null];
   picker.close();
   openWindow(null);
@@ -289,12 +291,13 @@ async function useCamera() {
     if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("", "NotSupportedError");
     const stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
-    if (mode !== "camera") return stream.getTracks().forEach((track) => track.stop()); // left while the question was open
+    if (stale()) return stream.getTracks().forEach((track) => track.stop());
     camera.stream = camera.video.srcObject = stream;
     stream.getVideoTracks()[0].onended = () => { if (mode === "camera") trouble("The camera stopped", "Another app may have taken it, or it was unplugged."); };
     await camera.video.play();
+    if (stale()) return;
   } catch (e) {
-    if (mode !== "camera") return;
+    if (stale()) return;
     const why = { NotAllowedError: "The camera is blocked for this page. You can allow it from the icon beside the address.",
       NotFoundError: "I could not find a camera on this device.",
       NotReadableError: "The camera is busy. Close other apps that use it and try again." }[e.name]

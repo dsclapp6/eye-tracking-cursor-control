@@ -102,7 +102,7 @@ python3 -m http.server 8000 --directory web
 .venv/bin/python -m tests.web_parity
 ```
 
-The first command serves the site at `localhost:8000`. The second needs Node.js and checks that both versions give the same answers.
+The first command serves the site at `localhost:8000`, without the security headers that keep the live site from contacting anyone, so MediaPipe can send its usage statistics there. The second needs Node.js and checks that both versions give the same answers.
 
 ## The story
 
