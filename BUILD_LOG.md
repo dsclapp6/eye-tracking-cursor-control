@@ -6,27 +6,47 @@ How a webcam came to move a cursor, and what went wrong on the way. Back to the 
 
 When you look from one side of the screen to the other, your eyeballs turn. A webcam can see that, because the iris (the colored ring) shifts within the eye opening. Measure the shift, and you can work out where the person looks.
 
-The trouble is scale. Looking one centimeter further along the screen moves the iris by about **0.2 millimeters**.
+The trouble is scale. Looking one centimeter further along the screen moves the iris by about 0.2 millimeters.
 
-![A 0.2 mm movement of the iris moves the gaze 1 cm on the screen](docs/eye.svg)
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/eye-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/eye-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/eye-dark.svg">
+  <img alt="A drawing of an eye and a screen 58 cm away. The iris moves 0.2 mm and the gaze moves 1 cm." src="docs/eye-light.svg" width="100%">
+</picture>
 
 In a webcam picture that is a fraction of a pixel. Dim light, glare, a blink or a tilt of the head can change the measurement by more than that. Professional eye trackers use infrared lights and special cameras for this reason. With a webcam, being a few centimeters off is normal, so the real question became: *how do you click a small link with a pointer that is a few centimeters off?*
 
 ## How it works
 
-**Finding the eyes.** Finding a face and its irises is a solved problem, and a small project would not solve it better. I used MediaPipe, a free Google library with a ready-trained model that marks 478 points on a face. Everything after that was written here.
+### Finding the eyes
 
-**From eyes to screen.** *Calibration* means looking at dots in known places, so the program can learn how your eyes match the screen. The textbook way is to fit a curve through the dots. That curve knows nothing about eyes, so it goes wrong when you move your head. This program starts from simple eyeball geometry instead: where the eyes are, how far away, and which way they point. Your dots then only correct that starting guess.
+Finding a face and its irises is a solved problem, and a small project would not solve it better. I used MediaPipe, a free Google library with a ready-trained model that marks 478 points on a face. Everything after that was written here.
 
-**Holding still.** Even when you stare at one spot, the measured point jitters. The usual cure is a smoothing filter, which also makes the cursor lag. But eyes do not glide. They rest on a spot, then jump to the next. So a small detector does exactly that: it holds still and averages while the eye rests, and jumps when several measurements in a row agree on a new place.
+### From eyes to screen
 
-![A shaky raw signal, and the steadied one that holds still and then jumps](docs/steadying.png)
+*Calibration* means looking at dots in known places, so the program can learn how your eyes match the screen. The textbook way is to fit a curve through the dots. That curve knows nothing about eyes, so it goes wrong when you move your head. This program starts from simple eyeball geometry instead: where the eyes are, how far away, and which way they point. Your dots then only correct that starting guess.
+
+### Holding still
+
+Even when you stare at one spot, the measured point jitters. The usual cure is a smoothing filter, which also makes the cursor lag. But eyes do not glide. They rest on a spot, then jump to the next. So a small detector does exactly that: it holds still and averages while the eye rests, and jumps when several measurements in a row agree on a new place.
+
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/steady-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/steady-phone-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/steady-dark.svg">
+  <img alt="Sideways position over four seconds. The raw gaze shakes all the time; the cursor holds still, then jumps 6 cm when the eyes do." src="docs/steady-light.svg" width="100%">
+</picture>
 
 *One simulated person looking at one place, then another.*
 
-**Clicking.** The error on the screen cannot be shrunk much, but the picture can be enlarged. The first long blink opens a 6x close-up and the second one clicks. The uncertainty stays the same size while the buttons grow. The aim is also pulled onto the nearest button, and looking at an edge of the close-up slides the view that way.
+### Clicking
 
-**Stopping.** A program that moves your mouse must be easy to stop. It starts switched off. Esc stops it whichever app is in front, and so does touching the mouse or leaving the picture. It never switches itself back on. The on switch and Esc are read in the same way, so if the Mac does not let the program see the keyboard, it cannot be switched on at all.
+The error on the screen cannot be shrunk much, but the picture can be enlarged. The first long blink opens a 6x close-up and the second one clicks. The uncertainty stays the same size while the buttons grow. The aim is also pulled onto the nearest button, and looking at an edge of the close-up slides the view that way.
+
+### Stopping
+
+A program that moves your mouse must be easy to stop. It starts switched off. Esc stops it whichever app is in front, and so does touching the mouse or leaving the picture. It never switches itself back on. The on switch and Esc are read in the same way, so if the Mac does not let the program see the keyboard, it cannot be switched on at all.
 
 ## What went wrong
 
@@ -86,11 +106,17 @@ Someone else's test scripts broke the app in ways mine had not tried. I ran the 
 
 Three of these taught me something.
 
-**The lockout.** The program decides "shut" by comparing with how open your eyes usually are. It started from an average person and only learned from eyes it already believed were open. For narrow eyes that never happened. It now learns your usual opening while you calibrate, and keeps it when you leave the picture.
+#### The lockout
 
-**The missed click.** The earlier report had found the same miss in the first demo, so I looked for a fault at the top edge of the screen. There was none: in a separate test, buttons there were hit as often as buttons elsewhere. The demo had simply picked the unluckiest of six simulated people. It now shows another one, and the README gives the result for all six.
+The program decides "shut" by comparing with how open your eyes usually are. It started from an average person and only learned from eyes it already believed were open. For narrow eyes that never happened. It now learns your usual opening while you calibrate, and keeps it when you leave the picture.
 
-**The self-check.** It replaced the whole Mac part with a stand-in, so it could not notice a wrong key code for Esc or a mouse button that is pressed and never released. It now builds the real Mac events and reads them, without sending them.
+#### The missed click
+
+The earlier report had found the same miss in the first demo, so I looked for a fault at the top edge of the screen. There was none: in a separate test, buttons there were hit as often as buttons elsewhere. The demo had simply picked the unluckiest of six simulated people. It now shows another one, and the README gives the result for all six.
+
+#### The self-check
+
+It replaced the whole Mac part with a stand-in, so it could not notice a wrong key code for Esc or a mouse button that is pressed and never released. It now builds the real Mac events and reads them, without sending them.
 
 ### The numbers changed with the order of the tests
 
@@ -121,4 +147,4 @@ On the real photos the typical miss is 3.0 cm up and down against 2.2 cm sideway
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- A website where you can try it without installing anything.
+- The website in front of real people, in Safari and Firefox as well as Chrome.
