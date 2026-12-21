@@ -134,7 +134,7 @@ The website runs the same method in JavaScript. A rewrite can go wrong in small 
 
 - **The first page explained too much.** It had 467 words around a small demo. The new one is a drawn eye that fills the screen. Its iris leaves the eye to become the calibration dot, then opens into the light you catch moths with. Every picture is made of lines that get thicker where it is bright, like the engraving on a banknote.
 
-The whole visit, from calibration to the game, has been tested with simulated eye measurements. The face finder was tested with one real photo. Nobody has sat in front of it yet, and it has only run in Chrome's engine, not in Safari or Firefox.
+I tested the whole visit, from calibration to the game, with simulated eye measurements, and the face finder with one real photo. All of it ran in Chrome's engine, not in Safari or Firefox. Then a real person sat down in front of it, which is the last story below.
 
 ### Looking up and down (still open)
 
@@ -160,4 +160,4 @@ The first version of looking to press was quick but careless: unsteady simulated
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- The website in front of real people, in Safari and Firefox as well as Chrome.
+- The new website in front of more people, in Safari and Firefox as well as Chrome.

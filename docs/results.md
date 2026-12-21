@@ -49,7 +49,7 @@ Run `./run.sh` once first, so that everything is installed. The simulated people
 .venv/bin/python -m benchmarks.compare
 ```
 
-The real photos need SciPy and the [MPIIFaceGaze dataset](https://datasets.d2.mpi-inf.mpg.de/MPIIGaze/) (940 MB, for non-commercial research):
+The real photos need SciPy and the [MPIIFaceGaze dataset](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) (940 MB, for non-commercial research):
 
 ```bash
 .venv/bin/python -m pip install scipy

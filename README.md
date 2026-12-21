@@ -8,7 +8,7 @@ Each purple dot is where the program thinks the eyes point in one video frame. T
 
 The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did. **Nobody has been measured using the app live yet.**
 
-**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** You catch moths by looking at them, and the camera picture never leaves your device.
+**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** Look at a button for one second to press it, catch moths, or play a piano with your eyes.
 
 ## How it works
 
@@ -95,7 +95,7 @@ Both photo results use nine calibration photos. Simulated people are a stand-in,
 
 ## The website
 
-[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. There, looking at a button for one second presses it, a line filling along its bottom edge as you hold. If the gaze strays near a second button, a close-up opens first. The mouse and touch always work too. Blinking to click, with a close-up that enlarges 2.5 times, is an option.
+[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. Calibration there takes about two minutes and 50 dots, or 30 seconds and nine. Looking at a button for one second presses it, a line filling along its bottom edge as you hold. If the gaze strays near a second button, a close-up opens first. The mouse and touch always work too. Blinking to click, with a close-up that enlarges 2.5 times, is an option.
 
 ```bash
 python3 -m http.server 8000 --directory web
