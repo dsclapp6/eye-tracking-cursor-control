@@ -236,7 +236,7 @@ export class Eye {
     }
   }
 
-  ball(c, spot, open, { look = [0, 0], pupil = .36, picture = null, iris = null, dim = 0 }) {
+  ball(c, spot, open, { look = [0, 0], pupil = .36, picture = null }) {
     const { x: cx, y: cy, a } = spot;
     c.save();
     c.beginPath();
@@ -255,14 +255,6 @@ export class Eye {
       c.beginPath();
       ribbon(c, line);
       c.fill();
-    }
-    if (iris) { // on its way out of the eye, as [x, y, radius]
-      c.globalAlpha = dim;
-      c.fillStyle = NIGHT;
-      c.fillRect(cx - a, cy - a, 2 * a, 2 * a);
-      c.globalAlpha = 1;
-      drawIris(c, ...iris, { pupil });
-      return c.restore();
     }
     const r = .385 * a, turn = [look[0] * .46, look[1] * .3];
     const [x, y] = [cx + a * .47 * look[0], cy - .085 * a + a * .2 * look[1]];
@@ -284,11 +276,10 @@ export class Eye {
     c.restore();
   }
 
-  /** open: 0 shut to 1 wide. look: -1 to 1 each way. zoom: above 1 the lids leave the window. ball: false for the lids alone. */
-  draw(c, W, H, { open = 1, zoom = 1, ball = true, ...rest } = {}) {
-    const home = place(W, H), spot = { ...home, x: home.x, y: home.y + (H / 2 - home.y) * Math.min(1, (zoom - 1) / 2), a: home.a * zoom };
-    if (ball) this.ball(c, spot, open, rest);
-    if (zoom > 1) return this.skin(c, W, H, spot, open);
+  /** open: 0 shut to 1 wide. look: -1 to 1 each way. */
+  draw(c, W, H, { open = 1, ...rest } = {}) {
+    const spot = place(W, H);
+    this.ball(c, spot, open, rest);
     const sharp = c.getTransform().a, key = [W, H, sharp, open.toFixed(2)].join();
     if (key !== this.key) { // the skin only changes while the lids move
       this.layer = this.layer?.width === Math.round(W * sharp) && this.layer.height === Math.round(H * sharp) ? this.layer : sheet(W * sharp, H * sharp);

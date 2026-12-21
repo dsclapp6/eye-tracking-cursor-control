@@ -154,14 +154,35 @@ For a while each press also taught the calibration a little, the idea the Mac ap
 
 The website also forgot everything when you left, so every visit cost another two minutes. Now your browser keeps the last calibration, as numbers only, and one dot fits it to how you sit today, as in the Mac app. If the dot is off by more than 5 cm, the page asks you to calibrate again.
 
+### The website with glasses, on a lap
+
+The same version then met a harder and very ordinary case: one person, wearing glasses, with the laptop on their lap. It was better than their first try and still not good enough. They hated how it kept zooming in.
+
+**The zoom had to go.** Without it, and with nothing else changed, simulated people pressed the wrong button 27% to 48% of the time instead of 5% to 22%. Three things could replace it:
+
+- **A better calibration.** It helped on real photos, but nowhere near enough for small buttons.
+- **Pressing only when one button clearly beats all the others.** It never pressed a wrong one. It also pressed nothing up to 41% of the time.
+- **Bigger buttons.** Wrong presses fell to between 1% and 14%. This won, so the desktop's little icons became three buttons that fill the screen, and the piano went from many keys to five.
+
+The drawn eye also flew toward the visitor at every change of screen. I had stopped noticing it. It is a plain fade now.
+
+**Glasses.** The old calibration averaged both eyes, so a reflection on one spoiled both. Now each eye has its own model, which also sees a picture of it 14 by 6 dots small. If something bright covers one iris, the other eye takes over. Those little pictures brought the largest gain on real photos: 3.2 to 2.4 cm after 50 dots, and 3.3 to 2.6 for people with glasses. The photos hold only five people with glasses, though, and almost no glare.
+
+**A moving laptop.** Head position was already in the formulas, but calibrating with a still head teaches them little about moving. After a move of more than 4 cm, the miss was 5.4 cm. Twenty extra looks while leaning about bring it to 2.8.
+
+**Learning from presses came back.** I had removed it twice, because it made no difference to simulated people. It still makes none. On real photos in the order they were taken, it is the best thing I found: 4.5 cm without it, 2.7 with it. Simulated people don't change over an afternoon the way real ones do, so I had believed the wrong test.
+
+I still cannot tell which of these hurt that person most. The page has a Test button now, which measures it on their own screen and saves nothing.
+
 ## What it taught
 
 - A coarse measurement can still be useful if the thing around it changes. Enlarging the picture did far more than any filter.
 - Starting from how eyes work beat starting from nothing, on simulated people and on real photos.
-- A simulation can show that one method beats another. It cannot say how good either is in real life.
+- A simulation can show that one method beats another, but only for the troubles you thought to simulate. It cannot say how good either is in real life.
 
 ## What's next
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- The new website in front of more people, with their eyes, in Safari and Firefox as well as Chrome.
+- The person with the glasses and the lap tries the website again. Until it works for them, it is not done.
+- If the website's calibration holds up, move it into the Mac app.

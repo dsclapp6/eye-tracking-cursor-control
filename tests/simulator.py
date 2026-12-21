@@ -26,11 +26,17 @@ def rotation(yaw, pitch, roll):
 class Person:
     """Looks at app.target (or self.look) with human-like delay, head sway, blinks and landmark errors."""
 
-    def __init__(self, seed=0, noise=1.0, bend=0.0, lids=1.0):
+    def __init__(self, seed=0, noise=1.0, bend=0.0, lids=1.0, lap=0.0, glasses=0.0):
         """noise: frame-to-frame landmark error. bend: error that varies with where they look, in cm of iris.
-        lids: how open the eyes are, compared with ordinary ones."""
+        lids: how open the eyes are, compared with ordinary ones.
+        lap: 1 for a laptop on someone's lap: it creeps to and fro by about 1.5 cm and 2.5 degrees within a minute or so, and every
+        8 s or so a bump shakes it by about 0.7 degrees. glasses: 1 for lenses that catch the light: jitter grows by
+        half, and a fifth of the time a reflection drags one iris 0.15 cm aside. These sizes are guesses."""
         self.rng = np.random.default_rng(seed)
-        self.noise, self.bend, self.lids = noise, bend, lids
+        self.noise, self.bend, self.lids, self.lap, self.glasses = noise * (1 + .5 * glasses), bend, lids, lap, glasses
+        self.extra = np.random.default_rng(1000 + seed)  # its own dice, so that the other people stay as they were
+        self.rates, self.starts, self.bump = 2 * math.pi / self.extra.uniform(30, 90, 4), self.extra.uniform(0, 6, 4), -9.0
+        self.glare, self.covered = None, [False, False]
         self.t, self.app, self.look, self.eye_px = 0.0, None, None, np.array([756., 500.])
         self.r, self.c = 1.0 + self.rng.normal(0, .06), .8 + self.rng.normal(0, .06)
         self.kappa = self.rng.normal(0, math.radians(2), 2)  # line of sight is not the eyeball's axis
@@ -59,6 +65,22 @@ class Person:
             yaw += math.radians(12) * math.sin(1.6 * t)
             pitch += math.radians(8) * math.sin(1.0 * t)
         R = rotation(yaw, pitch, roll)
+        if self.lap:  # the camera and the screen move together, so to the camera it is the head that moves
+            *creep, tilt = self.lap * math.sqrt(2) * np.array([1.5, 1.5, 1.5, 2.5]) * np.sin(self.rates * t + self.starts)
+            if self.extra.random() < DT / 8:
+                self.bump = t
+            since = t - self.bump
+            shake = .7 * self.lap * math.exp(-since / .4) * math.sin(2 * math.pi * 4 * since)
+            tip, hinge = rotation(0, math.radians(tilt + shake), 0), np.array([0, -20, 0])
+            head, R = tip @ (head - hinge) + hinge + creep, tip @ R
+        if self.glasses:
+            if self.glare and t > self.glare[0]:
+                self.glare = None
+            if not self.glare and self.extra.random() < DT / 8:  # 2 s, every 10 s
+                way = self.extra.uniform(0, 2 * math.pi)
+                # the page's test for reflections is assumed to notice half of them
+                self.glare = (t + 2, self.extra.integers(2), .15 * np.array([math.cos(way), math.sin(way), 0]), self.extra.random() < .5)
+        self.covered = [bool(self.glare and self.glare[1] == e and self.glare[3]) for e in (0, 1)]
         ppcm = self.app.ppcm
         target = np.array([(self.app.w / 2 - self.eye_px[0]) / ppcm, -self.eye_px[1] / ppcm, 0])
         shut = self.shut or (self.natural_blinks and t % 4 < .15)
@@ -81,12 +103,17 @@ class Person:
             lid = .03 if shut else self.lids * (.42 + .25 * (g[1] - rest[1]))
             noise = lambda: self.rng.normal(0, .006 * self.noise, 3)
             points[iris] = proj(ball + self.r * g + noise() + [*(self.drift + bent), 0] - ([0, .15, 0] if shut else 0))
+            if self.glare and self.glare[1] == (side + 1) // 2:
+                points[iris] += f / -ball[2] * self.glare[2][:2]
             for i, at in ((a, [-1.5, 0, 0]), (b, [1.5, 0, 0]), (up, [0, lid, 0]), (low, [0, -lid, 0])):
                 points[i] = proj(mid + R @ at + noise())
         pose = np.eye(4)
         pose[:3, :3] = rotation(yaw + self.rng.normal(0, .004), pitch - .18 + self.rng.normal(0, .004), roll)
+        if self.lap:
+            pose[:3, :3] = tip @ pose[:3, :3]
         pose[:3, 3] = head
         pose[2, 3] *= H / 2 / math.tan(MP_HALF_FOV) / f  # MediaPipe's depth depends on the lens it assumes
+        self.points, self.pose = points, pose
         return t, observe(points, pose, W, H), frame
 
 

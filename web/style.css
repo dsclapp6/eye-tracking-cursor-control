@@ -37,42 +37,53 @@ footer a:hover { color: var(--pale); }
 #stage { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: var(--night); container-type: size; user-select: none; -webkit-user-select: none; }
 #ink, #top { position: absolute; inset: 0; width: 100%; height: 100%; outline: none; pointer-events: none; }
 #stage { touch-action: none; }
-#desk { position: absolute; inset: 0; transform-origin: 0 0; }
+#top { z-index: 1; }
+#stage button:focus-visible { outline-color: currentColor; outline-offset: -5px; }
+#desk { position: absolute; inset: 0; }
 #stage.dark #desk { visibility: hidden; }
 #card { outline: none; pointer-events: none; }
 #card button { pointer-events: auto; }
-#card h2 { font-size: clamp(40px, 5.4vw, 88px); }
-#say { position: absolute; left: 0; right: 0; top: 76px; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 8px 18px; background: var(--night); color: var(--pale); font: 400 clamp(24px, 2.6vw, 38px)/1.2 Gloock, Georgia, serif; text-align: center; text-wrap: balance; pointer-events: none; }
+#card h2 { font-size: clamp(34px, min(5cqw, 7cqh), 76px); }
+.camera #card { flex-direction: column; align-items: stretch; gap: 2.5cqh; padding-bottom: 3cqh; }
+.camera #card .buttons { gap: 5cqw; flex-wrap: nowrap; }
+.camera #card button { flex: 1; min-height: 17cqh; font-size: clamp(24px, 2.4cqw, 38px); }
+.camera #card button:not(.main, :disabled) { background: var(--pale); color: var(--night); text-decoration: none; }
+#card .main:hover { background: var(--green); }
+.camera #card button:disabled { opacity: 1; background: var(--line); color: var(--pale); }
+#say { position: absolute; left: 0; right: 0; top: 16cqh; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 8px 18px; background: var(--night); color: var(--pale); font: 400 clamp(24px, 2.6vw, 38px)/1.2 Gloock, Georgia, serif; text-align: center; text-wrap: balance; pointer-events: none; }
 #say:empty { display: none; }
-#stage:has(#card:not([hidden])) #say { top: 61cqh; } /* between the caught moths and the score */
-#hud { position: absolute; inset: 14px 14px auto; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; pointer-events: none; }
-#menu, #tools { display: flex; gap: 8px; margin-left: auto; }
-#menu { margin: 0 auto 0 0; }
-#hud button { min-height: 44px; padding: 6px 10px; font-size: 17px; pointer-events: auto; }
-#hud [aria-current] { text-decoration: underline 4px var(--green); }
-#menu[hidden] + #tools #leave { background: var(--night); }
+#stage:has(#card:not([hidden])) #say { top: 8px; right: auto; font: 400 17px/1.2 Familjen, sans-serif; max-width: 50%; text-align: left; }
+#hud { position: absolute; inset: 0 0 auto; pointer-events: none; }
+#tools { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; }
+#hud button { pointer-events: auto; }
+#tools button { min-height: 44px; padding: 6px 10px; font-size: 17px; }
+#menu { width: 22cqw; height: 15cqh; padding: 0 3.4cqw; text-align: left; font: 400 clamp(26px, 3cqw, 48px) Gloock, Georgia, serif; text-decoration: none; }
+#stage:not(.dark) #tools { background: var(--sky); }
 #stage[data-scene=day]:not(.dark) #hud button { color: var(--night); }
 
 .scenery { position: absolute; width: 100%; height: 100%; }
 .sky { fill: var(--sky); } .moon { fill: var(--moon); } .far { fill: var(--far); } .mid { fill: var(--mid); } .near { fill: var(--near); }
 #stage { --sky: #1b2320; --moon: #cfd8d4; --far: #28322f; --mid: #1f2825; --near: #141b19; }
 #stage[data-scene=mist] { --sky: #56635e; --moon: #e6ece9; --far: #45524d; --mid: #34403b; --near: #222b28; }
-#stage[data-scene=day] { --sky: #a9c4b9; --moon: #f4f7f6; --far: #6f9486; --mid: #4f7466; --near: #2f4a40; }
-.swatches { flex: 1; display: flex; gap: 8px; padding: 0 12px 12px; }
-.swatches button { flex: 1; background: #1b2320; }
+#stage[data-scene=day] { --sky: #a9c4b9; --moon: #f4f7f6; --far: #4d5955; --mid: #34403b; --near: #2f4a40; }
+.dock, .window { position: absolute; inset: 34cqh 0 0; display: flex; }
+.dock button, .window button { flex: 1; min-width: 0; padding: 0; text-decoration: none; font: 400 clamp(26px, 3cqw, 48px) Gloock, Georgia, serif; }
+.dock button { display: grid; place-content: center; justify-items: center; gap: 2cqh; }
+.dock svg { width: min(16cqw, 26cqh); }
+.window { background: var(--night); }
+.swatches, .keys { flex: 1; display: flex; }
+.swatches button { background: #1b2320; }
 .swatches [data-scene=mist] { background: #56635e; }
 .swatches [data-scene=day] { background: #a9c4b9; color: var(--night); }
-.dock { position: absolute; left: 50%; bottom: 5cqh; translate: -50% 0; display: flex; gap: max(28px, 6cqw); }
-.dock button { display: grid; justify-items: center; gap: 6px; width: max(104px, 10cqw); padding: 12px 6px 10px; text-decoration: none; font-size: max(17px, 1.4cqw); }
-.dock svg { width: 66%; }
-.window { position: absolute; left: 50%; top: 128px; translate: -50% 0; width: min(94cqw, 1060px); height: calc(78cqh - 180px); display: flex; flex-direction: column; overflow: hidden; background: #cfd8d4; color: var(--night); }
-.bar { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; font: 400 26px Gloock, Georgia, serif; }
-.window button { color: var(--night); }
-.swatches button:not([data-scene=day]) { color: var(--pale); }
-.bar button { min-width: 104px; min-height: max(44px, 5.6cqh); }
-.keys { flex: 1; display: flex; gap: 4px; padding: 0 12px 12px; }
-.keys button { flex: 1; min-width: 0; padding: 0; text-decoration: none; background: #f4f7f6; color: #4d5955; }
+.keys { gap: 4px; }
+.keys button { background: #f4f7f6; color: #4d5955; }
 .keys button.lit { background: var(--green); color: #04120c; }
+#card:has(dl) { top: 31cqh; }
+#card:has(dl) .buttons { margin-top: auto; }
+#card dl { columns: 2; column-gap: 6cqw; margin: 2cqh 0 0; font-size: clamp(16px, 2.5cqh, 22px); line-height: 3.9cqh; }
+#card dl div { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); break-inside: avoid; }
+#card dt { color: var(--grey); }
+#card dd { margin: 0; }
 
 .page { max-width: 46rem; margin: 0 auto; padding: 24px clamp(20px, 3.4vw, 52px) 8px; }
 .page h1 { font-size: clamp(44px, 6vw, 80px); margin: 7vh 0 28px; }
@@ -85,14 +96,16 @@ footer a:hover { color: var(--pale); }
   .page h1 { font-size: 46px; word-spacing: normal; }
   .words .buttons, #card .buttons { width: 100%; }
   .words .buttons button, #card .buttons button { flex: 1 1 auto; padding: 10px; }
-  #hud, #menu, #tools { inset: 10px 10px auto; gap: 6px; }
-  #hud button { padding: 6px 9px; font-size: 15px; }
-  #say { top: 122px; }
-  #stage:has(#card:not([hidden])) #say { top: 58cqh; }
-  .window { top: 176px; height: calc(74cqh - 196px); }
-  .dock { gap: 5cqw; }
-  .dock button { width: 96px; }
-  .keys { gap: 3px; padding: 0 6px 6px; }
+  #tools { top: 6px; right: 6px; gap: 0; }
+  #tools button { padding: 6px 7px; font-size: 15px; }
+  #menu { margin-top: 50px; width: 48cqw; height: 13cqh; padding-left: 20px; }
+  #say { top: calc(50px + 14cqh); font-size: 22px; }
+  .dock, .swatches, .keys { flex-direction: column; }
+  .camera #card .buttons { flex-direction: column; gap: 2cqh; }
+  .camera #card button { min-height: 11cqh; }
+  #card:has(dl) { top: 23cqh; }
+  #card:has(dl) h2 { font-size: min(8cqw, 4cqh); }
+  #card dl { columns: 1; font-size: 16px; line-height: 2.65cqh; }
 }
 @media (max-width: 760px) and (max-height: 640px) {
   h1 { font-size: 11vw; word-spacing: normal; white-space: nowrap; }

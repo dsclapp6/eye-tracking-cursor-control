@@ -1,5 +1,5 @@
-// Turn jittery gaze points into a steady pointer, deliberate blinks, dwells, and two-step clicks.
-// The same rules as eye_cursor/tracking.py and picker.py; tests/web_parity.py compares them.
+// Turn jittery gaze points into a steady pointer, deliberate blinks, dwells and presses.
+// The steadying and the blinks follow eye_cursor/tracking.py; tests/web_parity.py compares them.
 import { median, median2 } from "./gaze.js";
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -77,6 +77,8 @@ export class Dwell {
   }
 }
 
+export const JOLT = 8; // cm/s: faster than a head sways, so the laptop was bumped
+
 /** Calibration, steadying and click detection, with one rule for blinks and for a lost face. */
 export class Tracker {
   constructor(calibration) {
@@ -84,6 +86,7 @@ export class Tracker {
     this.steady = new Fixation(calibration.noise);
     this.blink = new Blink(calibration.ear);
     this.dwell = new Dwell(Math.max(1.6, 3 * calibration.noise));
+    [this.at, this.calm] = [null, 0];
     this.reset();
   }
 
@@ -98,6 +101,10 @@ export class Tracker {
   /** Eye measurements or null -> { raw, point, blink, dwell, cancel }, or null without a trustworthy gaze. */
   next(o, t) {
     if (!o) return this.reset(), null;
+    const moved = this.at && far([o.ex, o.ey], this.at) / Math.max(t - this.at[2], .01);
+    this.at = [o.ex, o.ey, t];
+    if (moved > JOLT) this.calm = t + .2;
+    if (t < this.calm) return null;
     const wasClosed = this.blink.closed, shut = this.blink.next(o.ear, t);
     if (this.blink.closed) {
       if (!wasClosed) this.anchor = this.history.filter(([s]) => s <= t - .1).at(-1)?.[1] ?? null;
@@ -112,58 +119,26 @@ export class Tracker {
       }
     }
     if (t - this.reopened < .15) return null; // half-shut lids drag the iris estimate down
-    const raw = this.calibration.point(o), point = this.steady.next(raw, t);
+    const raw = this.calibration.point(o);
+    if (!raw) return null;
+    const point = this.steady.next(raw, t);
     this.history = [...this.history, [t, point]].slice(-30);
     return { raw, point, blink: false, dwell: this.dwell.next(point, t), cancel: false };
   }
 }
 
+const gap = (p, { x, y, w, h }) => Math.hypot(Math.max(x - p[0], 0, p[0] - x - w), Math.max(y - p[1], 0, p[1] - y - h));
+
 /** Pull a point onto the nearest { x, y, w, h } box within reach -> [point, box or null]. */
 export function snap(p, boxes, reach) {
   let best = null, bestGap = reach, bestSize = Infinity;
   for (const box of boxes) {
-    const { x, y, w, h } = box;
-    const gap = Math.hypot(Math.max(x - p[0], 0, p[0] - x - w), Math.max(y - p[1], 0, p[1] - y - h));
-    if (gap < bestGap || (gap === bestGap && w * h < bestSize)) [best, bestGap, bestSize] = [box, gap, w * h];
+    const off = gap(p, box), size = box.w * box.h;
+    if (off < bestGap || (off === bestGap && size < bestSize)) [best, bestGap, bestSize] = [box, off, size];
   }
   if (!best) return [p, null];
   const { x, y, w, h } = best;
   return [[clip(p[0], x + w / 4, x + 3 * w / 4), clip(p[1], y + h / 4, y + 3 * h / 4)], best];
-}
-
-/** Click in two steps: the first signal magnifies the area around the gaze, the second picks inside it. */
-export class Picker {
-  constructor(width, height, zoom, reach) {
-    Object.assign(this, { width, height, zoom, reach, region: null, boxes: [] });
-  }
-
-  get open() { return this.region !== null; }
-  close() { this.region = this.box = null; }
-
-  /** p: gaze or null. boxes: everything clickable. Returns { point, box } to click, or null. */
-  next(t, p, trigger, cancel, boxes) {
-    const { width: W, height: H, zoom } = this, w = W / zoom, h = H / zoom;
-    if (!this.open) {
-      if (!trigger || !p) return null;
-      this.region = [clip(p[0] - w / 2, 0, W - w), clip(p[1] - h / 2, 0, H - h)];
-      [this.since, this.last, this.aim, this.box] = [t, t, p, null];
-      return null;
-    }
-    if (cancel || t - this.since > 8) return this.close(), null;
-    if (!p) return null;
-    // looking near an edge slides the view that way
-    const push = (v) => clip((v - .8) / .2, 0, 1) - clip((.2 - v) / .2, 0, 1), dt = Math.min(t - this.last, .1);
-    this.last = t;
-    const [ox, oy] = this.region;
-    const x = clip(ox + push(p[0] / W) * .6 * dt * w, 0, W - w), y = clip(oy + push(p[1] / H) * .6 * dt * h, 0, H - h);
-    if (x !== ox || y !== oy) [this.since, this.region] = [t, [x, y]];
-    const seen = boxes.filter((b) => b.x < x + w && b.x + b.w > x && b.y < y + h && b.y + b.h > y);
-    [this.aim, this.box] = snap([x + p[0] / zoom, y + p[1] / zoom], seen, this.reach);
-    if (!trigger) return null;
-    const hit = { point: this.aim, box: this.box };
-    this.close();
-    return hit;
-  }
 }
 
 /** Press by looking: true once the gaze has rested on one target for `seconds`. Web only, for now.
@@ -200,46 +175,21 @@ export class Hold {
   }
 }
 
-/** Press by looking, with a close-up when it is unclear which of two neighbours the gaze is on. */
+/** Which button the gaze is on: the nearest within reach, or the one already held unless the gaze is on another. */
 export class Press extends Hold {
-  /** picker: the close-up it opens. cm: pixels in one. */
-  constructor(picker, cm) { super(); Object.assign(this, { picker, cm, rested: -Infinity }); }
+  /** cm: pixels in one. */
+  constructor(cm) { super(); this.cm = cm; }
 
-  /** p: gaze on the screen, or null. boxes: every button. closeUp: whether one may open.
+  /** p: gaze on the screen, or null. boxes: every button.
    *  Returns null without a gaze, or { box, point, pressed }: the button and cursor as drawn, and the element to press. */
-  look(t, p, boxes, closeUp) {
-    const { picker, cm } = this;
+  look(t, p, boxes) {
     if (!p) return this.next(undefined, t), null;
-    if (picker.open) {
-      picker.next(t, p, false, false, boxes);
-      if (!picker.open) return this.rest(t), { box: null, point: p, pressed: null }; // nothing chosen in time
-      const [x, y] = picker.region, z = picker.zoom, { box, aim } = picker;
-      this.seconds = .7;
-      const pressed = this.next(box?.el ?? null, t);
-      if (pressed) { picker.close(); this.rest(t); }
-      return { pressed, point: [(aim[0] - x) * z, (aim[1] - y) * z],
-        box: box && { el: box.el, x: (box.x - x) * z, y: (box.y - y) * z, w: box.w * z, h: box.h * z } };
-    }
-    const reach = 1.5 * cm, held = boxes.find((b) => b.el === this.target);
-    const gap = (b) => Math.hypot(Math.max(b.x - p[0], 0, p[0] - b.x - b.w), Math.max(b.y - p[1], 0, p[1] - b.y - b.h));
+    const reach = 1.5 * this.cm, held = boxes.find((b) => b.el === this.target);
     let [point, box] = snap(p, boxes, reach);
-    if (held && box !== held && !(box && gap(box) === 0)) { // keep to the held button, unless the gaze is on another
+    if (held && box !== held && !(box && gap(p, box) === 0)) {
       const keep = snap(p, [held], 1.6 * reach);
       if (keep[1]) [point, box] = keep;
     }
-    if (t < this.rested) return { box: null, point: p, pressed: null };
-    if (box?.el !== this.target) this.unsure = false;
-    if (box && this.held > .3) this.unsure ||= Math.min(...boxes.filter((b) => b !== box).map(gap)) - gap(box) < .6 * cm;
-    this.seconds = 1;
-    const pressed = this.next(box?.el ?? null, t);
-    if (closeUp && this.unsure && !pressed && this.held >= .5 && box?.el === this.target && !this.fired) {
-      picker.next(t, p, true, false, boxes);
-      this.reset();
-      return { box: null, point: p, pressed: null };
-    }
-    return { box, point, pressed };
+    return { box, point, pressed: this.next(box?.el ?? null, t) };
   }
-
-  /** The picture just changed back: give the eyes time to leave, so they don't press what is now under them. */
-  rest(t) { this.reset(); this.rested = t + .5; }
 }

@@ -55,11 +55,9 @@
       <button data-app="scenes" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#cfd8d4" d="M6 12h52v40H6z"/><circle cx="43" cy="25" r="7" fill="#3fb68b"/><path fill="#56635e" d="m6 46 16-18 13 13 8-7 15 14v4H6z"/></svg>Scenes</button>
     </div>
     <section class="window" id="piano" aria-label="Piano" hidden>
-      <div class="bar"><span>Piano</span><button data-close data-click aria-label="Close the piano">Close</button></div>
       <div class="keys"></div>
     </section>
     <section class="window" id="scenes" aria-label="Scenes" hidden>
-      <div class="bar"><span>Scenes</span><button data-close data-click aria-label="Close the scenes">Close</button></div>
       <div class="swatches"><button data-scene="night" data-click>Night</button><button data-scene="mist" data-click>Mist</button><button data-scene="day" data-click>Day</button></div>
     </section>
   </div>
@@ -68,10 +66,11 @@
   <p id="say" role="status"></p>
   <div id="card" role="dialog" aria-modal="false" aria-labelledby="card-title" tabindex="-1" hidden></div>
   <div id="hud">
-    <nav id="menu" aria-label="Modes"><button data-mode="moths">Moths</button><button data-mode="piano">Piano</button><button data-mode="scenes">Scenes</button><button data-mode="desk">Desktop</button></nav>
+    <button id="menu">Menu</button>
     <div id="tools">
       <button id="clicks" aria-keyshortcuts="C">Click by blinking</button>
       <button id="recenter" aria-keyshortcuts="R">Recenter</button>
+      <button id="test">Test</button>
       <button id="again">Calibrate</button>
       <button id="leave" aria-keyshortcuts="Escape">Leave</button>
     </div>

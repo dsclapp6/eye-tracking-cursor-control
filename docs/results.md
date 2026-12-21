@@ -1,6 +1,6 @@
 # Full results
 
-Every test behind the numbers in the [README](../README.md). **Nobody has been measured using the app live yet**: these are real photos and simulated people.
+Every test behind the numbers in the [README](../README.md). **Nobody has been measured using the app live yet**: these are real photos and simulated people. One person has tried the website and found it not good enough; the [build log](../BUILD_LOG.md) says what changed.
 
 ## Finding the gaze point, on real photos
 
@@ -56,30 +56,53 @@ The real photos need SciPy and the [MPIIFaceGaze dataset](https://www.mpi-inf.mp
 .venv/bin/python -m benchmarks.real_faces path/to/MPIIFaceGaze
 ```
 
+## The website's calibration, on real photos
+
+The website has its own calibration: one model per eye, which also sees a tiny picture of that eye. "Before" is the app's calibration, which the website used until December 2026. These are 13 of the same 15 people, those with enough photos from one day. Each number is the median miss for a person, averaged over the people.
+
+| Typical miss | Before | Now | Glasses (4), before | Now | No glasses (9), before | Now |
+|---|---|---|---|---|---|---|
+| 9 dots | 4.8 cm | 4.2 cm | 4.7 cm | 4.4 cm | 4.8 cm | 4.1 cm |
+| **50 dots** | **3.2 cm** | **2.4 cm** | **3.3 cm** | **2.6 cm** | **3.2 cm** | **2.3 cm** |
+| Head moved over 4 cm since 60 dots | 5.4 cm | 4.0 cm | 5.1 cm | 4.2 cm | 5.5 cm | 3.9 cm |
+| The same, 20 of the 60 while leaning about | 3.7 cm | 2.8 cm | 3.5 cm | 2.9 cm | 3.7 cm | 2.7 cm |
+| One sitting, in time order | 5.4 cm | 4.5 cm | 4.8 cm | 4.2 cm | 5.7 cm | 4.7 cm |
+| The same, learning from every third look | | 2.7 cm | | 2.9 cm | | 2.6 cm |
+| Another day, 9 dots | 4.1 cm | 3.7 cm | 4.1 cm | 3.7 cm | 4.1 cm | 3.7 cm |
+| The same, on top of last time's 50 | | 2.8 cm | | 2.8 cm | | 2.7 cm |
+
+Read these with care:
+
+- I chose the new model on these photos, so its numbers may be a little flattering. Every person is measured only on photos the model did not learn from.
+- Four people with glasses are too few to speak for glasses in general, and their photos hold almost no strong reflections. The reflection check found 97% of bright patches I added to the numbers, and went off on fewer than 1 in 200 untouched photos. Whether it catches real glare is unknown.
+- "Learning from every third look" knows exactly where the person looked. A press on the wrong button teaches the wrong place.
+
 ## Pressing buttons on the website
 
-Simulated people only: 24 of each kind, 25 presses each, on 16 buttons laid out like the website's desktop. None of them were used to choose the settings. "First version" is looking for one second without a close-up. Seconds are the median, averaged over three groups of eight.
+**Simulated people only**: eight of each kind, 16 presses each, on the piano. Their errors are as large as on the real photos. How much a lap sways and how badly glasses hurt are my guesses. Each row adds one change to the row above it, except "judge by all buttons", which replaces "nearest button" and was dropped.
 
-| | right button | wrong button | nothing in 8 s | seconds |
+| Wrong button pressed | At a desk | On a lap | Glasses | Lap and glasses |
 |---|---|---|---|---|
-| tidy, blink twice, 9 dots | 100% | 0% | 0% | 2.8 |
-| tidy, look, first version | 96% | 4% | 0% | 1.4 |
-| tidy, look, now | 100% | 0% | 0% | 1.6 |
-| rough, blink twice, 9 dots | 87% | 11% | 2% | 2.8 |
-| rough, look, first version | 77% | 23% | 0% | 1.9 |
-| rough, look, now | 95% | 5% | 0% | 1.8 |
-| photo-sized errors, blink twice, 9 dots | 75% | 17% | 7% | 2.8 |
-| photo-sized errors, look, first version | 69% | 30% | 1% | 2.2 |
-| photo-sized errors, look, now | 93% | 7% | 0% | 2.0 |
+| Before, with the close-up | 10% | 5% | 22% | 17% |
+| Without the close-up | 27% | 33% | 48% | 46% |
+| New calibration | 31% | 20% | 52% | 48% |
+| Bigger buttons, nearest one counts | 1% | 1% | 14% | 5% |
+| Judge by all buttons (dropped) | 0% | 0% | 0% | 0% |
+| **Learning from presses (used)** | **1%** | **1%** | **10%** | **8%** |
 
-The simulated people notice a cursor that sits off the button and look a little the other way after 0.8 seconds. That is a guess. When they take 1.2 seconds, wrong presses rise to 11% (rough) and 13% (photo-sized errors). Rows may not add to 100% because of rounding.
+| Right button within 8 s | At a desk | On a lap | Glasses | Lap and glasses |
+|---|---|---|---|---|
+| Before, with the close-up | 90% | 95% | 78% | 82% |
+| Judge by all buttons (dropped) | 78% | 78% | 66% | 59% |
+| **Now** | **99%** | **99%** | **89%** | **92%** |
 
-To repeat it, run these three groups and average them (needs Node.js):
+The big buttons do nearly all the work. The new calibration and learning from presses make no clear difference here: the simulated people have no eye pictures worth learning from, and with 128 presses per cell a few points are noise. Both stay because of the real photos above. Judging by all buttons never pressed a wrong one, but refused to press up to 41% of the time. A right press now takes 1.9 to 2.3 seconds; it took 2.6 to 3.0.
+
+The page also ignores the eyes for a moment while the screen jolts. That made no clear difference either.
+
+To repeat both (Node.js, and for the photos SciPy and the dataset as above):
 
 ```bash
-.venv/bin/python -m benchmarks.web_select 8 25 100
-.venv/bin/python -m benchmarks.web_select 8 25 108
-.venv/bin/python -m benchmarks.web_select 8 25 116
+.venv/bin/python -m benchmarks.web_faces path/to/MPIIFaceGaze
+.venv/bin/python -m benchmarks.web_select 8 16
 ```
-
-Calibration dots on real photos (MPIIFaceGaze, 14 people): 9 dots miss by 5.0 cm, 25 by 3.5, 50 by 3.2.

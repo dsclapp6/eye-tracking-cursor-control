@@ -2,7 +2,7 @@
 // It would send usage statistics to Google. Nothing leaves here: requests to other sites get an empty answer,
 // and the security policy (_headers) blocks them as well.
 import { FaceLandmarker, FilesetResolver } from "./mediapipe/vision_bundle.js";
-import { EYES, observe } from "./gaze.js";
+import { EYES, EYE_H, EYE_W, cut, observe } from "./gaze.js";
 
 const { fetch } = self;
 self.fetch = (what, options) => new URL(what.url ?? what, import.meta.url).origin === self.location.origin
@@ -21,6 +21,18 @@ async function load() {
 const ready = load();
 ready.then(() => postMessage({ ready: true }), (e) => postMessage({ error: String(e?.message ?? e) }));
 
+// Old browsers cannot draw here; then the calibration does without pictures of the eyes.
+const pen = self.OffscreenCanvas && new OffscreenCanvas(EYE_W, EYE_H).getContext("2d", { willReadFrequently: true });
+if (pen) pen.imageSmoothingQuality = "high";
+
+/** Eye e, cut out and turned level, as brightness values (green alone is close enough). */
+function gray(image, points, e) {
+  pen.setTransform(...cut(points, e));
+  pen.drawImage(image, 0, 0);
+  const { data } = pen.getImageData(0, 0, EYE_W, EYE_H);
+  return Array.from({ length: EYE_W * EYE_H }, (_, i) => data[4 * i + 1]);
+}
+
 let last = -1;
 onmessage = async ({ data: { image, t } }) => {
   const net = await ready.catch(() => null);
@@ -29,10 +41,11 @@ onmessage = async ({ data: { image, t } }) => {
     const { width: w, height: h } = image;
     last = Math.max(last + 1, Math.round(t * 1000)); // MediaPipe rejects repeated timestamps
     const found = net.detectForVideo(image, last);
+    const face = found.faceLandmarks[0], points = face?.map((p) => [p.x * w, p.y * h]);
+    const grays = face && pen && [gray(image, points, 0), gray(image, points, 1)];
     image.close();
-    const face = found.faceLandmarks[0];
     if (!face) return postMessage({ t, o: null });
-    const o = observe(face.map((p) => [p.x * w, p.y * h]), found.facialTransformationMatrixes[0].data, w, h);
+    const o = observe(points, found.facialTransformationMatrixes[0].data, w, h, grays);
     postMessage({ t, o, eyes: EYES.flat().map((i) => [face[i].x, face[i].y]), chin: [face[152].x, face[152].y],
       brow: [face[10].x, face[10].y] });
   } catch (e) {

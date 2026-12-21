@@ -67,8 +67,8 @@ def measure(path):
     return list(observe(points, found.facial_transformation_matrixes[0], w, h))
 
 
-def read(folder):
-    """All photos -> person, day, Obs rows, gaze in the app's camera frame (cm), and screen size (cm)."""
+def photos(folder):
+    """All photos -> paths, and for each: person, day, gaze in the app's camera frame (cm), screen size (cm), lens."""
     from scipy.io import loadmat
     paths, rows = [], []
     for person, annotations in enumerate(sorted(folder.glob("p*/p*.txt"))):
@@ -82,9 +82,14 @@ def read(folder):
             paths.append(annotations.parent / name)
             rows.append([person, int(name.split("/")[0][3:]), (wp / 2 - float(x)) / wp * wm / 10,
                          -float(y) / hp * hm / 10, wm / 10, hm / 10, zoom])
+    return paths, np.array(rows)
+
+
+def read(folder):
+    paths, rows = photos(folder)
     with Pool(WORKERS, load_model) as pool:
         obs = pool.map(measure, paths, chunksize=50)
-    return np.array(rows), np.array(obs)
+    return rows, np.array(obs)
 
 
 def main():

@@ -6,7 +6,7 @@ Move and click the Mac cursor with your eyes, using only the built-in webcam.
 
 Each purple dot is where the program thinks the eyes point in one video frame. They scatter, because a webcam can only tell roughly where you are looking. The cursor holds still among them. A long blink opens a 6x close-up, and a second one clicks the button. Select the clip to see all of it.
 
-The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did. **Nobody has been measured using the app live yet.**
+The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did. **Nobody has been measured using the app live yet.** One person has tried the website, wearing glasses, with the laptop on their lap. It did not work well enough for them, and it has been reworked since.
 
 **Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** Look at a button for one second to press it, catch moths, or play a piano with your eyes.
 
@@ -83,6 +83,7 @@ macOS will ask for permissions on behalf of Terminal. They are in System Setting
 | Clicking buttons 1 to 3 cm wide, simulated people with errors that large | 84% hit, 5.1 seconds each |
 | The same people without the close-up | 7% hit |
 | A live person using the app | Not measured yet. Key 5 in the app does it |
+| One person using the website, with glasses and a laptop on their lap | Not good enough. Reworked since, not tried again yet |
 | Real clicks in real apps | Not tested yet. Needs permissions only the Mac's owner can give |
 
 Both photo results use nine calibration photos. Simulated people are a stand-in, so use those two rows to compare methods, not to predict how well it will work for you. The [full results](docs/results.md) have every method, the steadying tests and how to run them yourself.
@@ -95,14 +96,22 @@ Both photo results use nine calibration photos. Simulated people are a stand-in,
 
 ## The website
 
-[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. Calibration there takes about two minutes and 50 dots, or 30 seconds and nine. Your browser keeps the last one, as numbers only, so the next visit needs a single dot. Looking at a button for one second presses it, a line filling along its bottom edge as you hold. If the gaze strays near a second button, a close-up opens first. The mouse and touch always work too. Blinking to click, with a close-up that enlarges 2.5 times, is an option.
+[`web/`](web/) holds the browser version: plain files, with no build step. It measures the eyes, holds still and finds blinks by the same rules as the app, rewritten in JavaScript. The rest is different:
+
+- **No close-up.** Buttons are huge instead. Look at one for a second and a frame around it fills. Blinking to click is an option, and the mouse and touch always work.
+- **Each eye is judged on its own,** from its shape and a tiny picture of it. When a reflection hides one, the other takes over.
+- **It keeps learning.** Calibration takes two minutes, or 30 seconds. After that every press teaches it a little, and your browser keeps what it learned, as numbers only.
+- **It says what is wrong,** such as a reflection, too little light or a shaking screen, but only when it is.
+- **Test** shows, in one minute, how far it misses for you, whether that grows, and how each eye does. The numbers stay on your screen.
+
+On real photos its typical miss after 50 looks fell from 3.2 to 2.4 cm, and from 3.3 to 2.6 for the four people with glasses.
 
 ```bash
 python3 -m http.server 8000 --directory web
 .venv/bin/python -m tests.web_parity
 ```
 
-The first command serves the site at `localhost:8000`, without the live site's security headers. MediaPipe's usage statistics are stopped either way. The second needs Node.js and checks that both versions give the same answers.
+The first command serves the site at `localhost:8000`, without the live site's security headers. MediaPipe's usage statistics are stopped either way. The second needs Node.js and checks the JavaScript against the Python.
 
 ## The story
 
