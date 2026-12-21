@@ -134,7 +134,7 @@ The website runs the same method in JavaScript. A rewrite can go wrong in small 
 
 - **The first page explained too much.** It had 467 words around a small demo. The new one is a drawn eye that fills the screen. Its iris leaves the eye to become the calibration dot, then opens into the light you catch moths with. Every picture is made of lines that get thicker where it is bright, like the engraving on a banknote.
 
-I tested the whole visit, from calibration to the game, with simulated eye measurements, and the face finder with one real photo. All of it ran in Chrome's engine, not in Safari or Firefox. Then a real person sat down in front of it, which is the last story below.
+I tested the whole visit, from calibration to the game, with simulated eye measurements in Chrome's engine, and the live face finder with real photos of six people. In Firefox and in Safari's engine I opened the pages and used the mouse. Then a real person sat down in front of it, which is the last story below.
 
 ### Looking up and down (still open)
 
@@ -145,10 +145,14 @@ On the real photos the typical miss is 3.0 cm up and down against 2.2 cm sideway
 The first person to try the website with a real camera found the calibration poor, could not press buttons by blinking, and could not find anything past the moths. So the site changed:
 
 - **Calibration** now has two kinds. Thorough, the default, shows 50 dots in two shuffled rounds, then checks nine parts of the screen and adds dots wherever it still misses. Quick keeps the nine dots. I chose this on the real photos: with 14 people, 9 dots missed by 5.0 cm, 25 by 3.5 and 50 by 3.2. Richer models gained at most 0.05 cm, which is noise, so the model stayed.
-- **Pressing** is by looking at a button for one second, with a line filling along its bottom edge. A blink or a short glance away does not reset it, and the cursor is pulled onto a nearby button. Each press also teaches the calibration a little. Blinking is now an option.
+- **Pressing** is by looking at a button for one second, with a line filling along its bottom edge. A blink or a short glance away does not reset it, and the cursor is pulled onto a nearby button. Blinking is now an option.
 - **The mouse and touch** always work, and a menu at the top leads to the moths, the piano, the scenes and the desktop.
 
-The first version of looking to press was quick but careless: unsteady simulated people hit the wrong button 23% of the time. My first count said 17%, because the benchmark had a button that could never be pressed and gave the two versions different targets. Slowing the fill near a neighbor helped, but cost time. What worked was the old lesson again: when the gaze strays close to a second button, a close-up opens halfway through, and holding for 0.7 s inside it presses. On simulated people I had not tuned on, wrong presses fell to 4% at 1.9 s (`benchmarks/web_select.py`). Real people still have to try it.
+The first version of looking to press was quick but careless: unsteady simulated people hit the wrong button 23% of the time. My first count said 17%, because the benchmark had a button that could never be pressed and gave the two versions different targets. Slowing the fill near a neighbor helped, but cost time. What worked was the old lesson again: when the gaze strays close to a second button, a close-up opens halfway through, and holding for 0.7 s inside it presses. On 24 simulated people I had not tuned on, wrong presses fell to 5% at 1.8 s (`benchmarks/web_select.py`). Real people still have to try it.
+
+For a while each press also taught the calibration a little, the idea the Mac app had already dropped. Over 24 simulated people it made no real difference: averaged over the two shakier kinds and both calibrations, 9.6% wrong presses with it and 8.5% without. It also redid the whole calibration after every press. So it went.
+
+The website also forgot everything when you left, so every visit cost another two minutes. Now your browser keeps the last calibration, as numbers only, and one dot fits it to how you sit today, as in the Mac app. If the dot is off by more than 5 cm, the page asks you to calibrate again.
 
 ## What it taught
 
@@ -160,4 +164,4 @@ The first version of looking to press was quick but careless: unsteady simulated
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- The new website in front of more people, in Safari and Firefox as well as Chrome.
+- The new website in front of more people, with their eyes, in Safari and Firefox as well as Chrome.

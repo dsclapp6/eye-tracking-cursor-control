@@ -238,7 +238,7 @@ def test_cursor():
         at(t, 2.2, "short over", shut(False))
         at(t, 3, "shut", shut(True))
         at(t, 3.5, "open", shut(False))
-        # the close-up is centerd on the gaze, so the button now appears near the middle of the screen
+        # the close-up is centered on the gaze, so the button now appears near the middle of the screen
         at(t, 3.8, "zoomed", lambda: setattr(person, "look", (app.w / 2, app.notch + (app.h - app.notch) / 2)))
         at(t, 5, "shut2", shut(True))
         at(t, 5.5, "open2", shut(False))

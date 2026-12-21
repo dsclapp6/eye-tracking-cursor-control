@@ -33,7 +33,7 @@ let W = 0, H = 0, cm = 1; // stage size in pixels, and pixels per centimeter
 let tracker, picker, task = null, game = null; // a task (spots to look at) takes over from everything else
 let cursor = null, raws = [], ring = null, lastSample = 0, lastFace = 0, lids = null, shelfAt = 0;
 let calibration = null, home = null, movedSince = null, calibratedSize = null, missed = 2.5; // cm
-let fitted = [], learned = [], recent = [], thorough = true; // calibration samples, ones learned from presses, and the last second
+let fitted = [], thorough = true; // calibration samples
 let hold = null; // presses by looking
 let aim = null, hinted = false, pointerAt = -9;
 
@@ -254,7 +254,6 @@ function sample(o, t) {
   if (mode === "camera" && lost && (task || (calibration && card.hidden))) say("Come closer. I can't see your face.", .4);
   if (task) return task.sample(o, t);
   if (!tracker || lids) return;
-  if (o) recent = [...recent.filter(([s]) => s > t - 1.2), [t, o]];
   const g = tracker.next(o, t);
   let p = g && toPx(g.point);
   if (g) raws = [...raws, toPx(g.raw)].slice(-12);
@@ -276,15 +275,18 @@ function sample(o, t) {
   const wasOpen = picker.open;
   const hit = picker.next(t, p, !!g && g[clicks], !!g && g.cancel, targets());
   showCloseUp();
-  if (picker.open !== wasOpen) {
-    tracker.restart(); // the picture just changed under their eyes
-    raws = [];
-    say("");
-  }
+  if (picker.open !== wasOpen) lookAgain();
   if (!hit) return;
   ring = { p: hit.point, t, hit: !!hit.box }; // where the blink clicked: green only when it landed on something
   cursor = hit.point;
   hit.box?.el.click();
+}
+
+/** The picture just changed under their eyes. */
+function lookAgain() {
+  tracker.restart();
+  raws = [];
+  say("");
 }
 
 /** Press what the gaze rests on. The cursor is pulled onto a button within reach, and keeps to the one it holds. */
@@ -292,36 +294,18 @@ function press(p, t) {
   const list = targets(), wasOpen = picker.open;
   const g = hold.look(t, p, list, mode === "camera" && p !== pointer); // a mouse is exact, so it needs no close-up
   if (picker.open || wasOpen) showCloseUp();
-  if (picker.open !== wasOpen) {
-    tracker.restart(); // the picture just changed under their eyes
-    raws = [];
-  }
+  if (picker.open !== wasOpen) lookAgain();
   if (!g) return;
   aim = g.box;
   if (g.box && view !== "moths") cursor = g.point;
   if (!g.pressed) return;
-  learn(g.box, t);
   ring = { box: list.find((b) => b.el === g.pressed), t };
   aim = null;
   g.pressed.click();
 }
 
-/** A press by eye shows where they really looked, so the calibration learns from it, gently: one spot among many. */
-function learn(box, t) {
-  if (mode !== "camera" || !calibration || (pointer && t - pointerAt < 1.5)) return;
-  const obs = clean(recent.filter(([s]) => s > t - .6 && s < t - .1).map(([, o]) => o).filter((o) => o.ear > .7 * calibration.ear));
-  const goal = toCm([box.x + box.w / 2, box.y + box.h / 2]);
-  if (obs.length < 5 || Math.hypot(...calibration.miss(obs, goal)) > 3) return; // not clearly looking at it
-  const target = goal.map((v, k) => v - calibration.offset[k]), group = `press ${t}`;
-  learned = [...learned, ...obs.map((o) => ({ o, target, group }))];
-  const last = [...new Set(learned.map((s) => s.group))].slice(-20);
-  learned = learned.filter((s) => last.includes(s.group));
-  setTimeout(() => refit(calibration.offset), 0);
-}
-
-function refit(offset = [0, 0]) {
-  calibration = new Calibration([...fitted, ...learned]);
-  calibration.offset = offset;
+function refit() {
+  calibration = new Calibration(fitted);
   if (tracker) tracker.calibration = calibration;
   else tracker = new Tracker(calibration);
 }
@@ -468,10 +452,11 @@ function stopCamera() {
   task?.stop();
 }
 
+let closing = false; // full screen takes a moment to end; its event must not throw out a visitor who is back already
 function leave() {
   mode = null;
   stopCamera();
-  if (document.fullscreenElement) document.exitFullscreen();
+  if (document.fullscreenElement) { closing = true; document.exitFullscreen(); }
   [tracker, calibration, game, raws, cursor, ring, task, lids, calibratedSize, pointer] = [null, null, null, [], null, null, null, null, null, null];
   openWindow();
   hideCard();
@@ -483,15 +468,16 @@ function leave() {
 
 /** Before calibrating: is there a face, enough light, a sensible distance? Meanwhile the big eye copies the visitor's. */
 function setUp() {
-  showCard("Getting ready.", "", [["Start, 2 minutes", () => begin(true)], ["Quick, 30 seconds", () => begin(false)]]);
-  const [start, quick] = card.querySelectorAll("button"), began = now();
+  showCard("Getting ready.", "", [["Start, 2 minutes", () => begin(true)], ["Quick, 30 seconds", () => begin(false)],
+    ...(lastTime() ? [["Same as last time", () => begin(true, resume)]] : [])]);
+  const buttons = [...card.querySelectorAll("button")], [start] = buttons, began = now();
   const small = sheet(32, 24).getContext("2d", { willReadFrequently: true });
-  start.disabled = true;
+  buttons.forEach((b) => { b.disabled = true; });
   const look = () => {
     if (!start.isConnected || mode !== "camera") return;
     requestAnimationFrame(look);
     const { video, face, ready, times } = camera;
-    start.disabled = quick.disabled = !face;
+    buttons.forEach((b) => { b.disabled = !face; });
     if (!ready) return setCard("Getting ready.", now() - began > 8 ? "The face finder is an 8 MB download." : "");
     if (!face) return setCard("Come closer.", "I can't see your face.");
     if (times.length === 20 && 19 / (times[19] - times[0]) < 10) clicks = "dwell"; // too slow to time a blink
@@ -517,11 +503,33 @@ function lightOn(face, video, small) {
   return mean(skin) < 50 ? "Find more light." : mean(rest) - mean(skin) > 70 ? "Turn toward the light." : "";
 }
 
-async function begin(full) {
+async function begin(full, then = calibrate) {
   thorough = full;
   if (!document.fullscreenElement) await stage.requestFullscreen?.().catch(() => {}); // a bigger window is easier to hit
   await new Promise((done) => setTimeout(done, 500)); // until the new size has settled
-  if (mode === "camera" && camera.stream) calibrate();
+  if (mode === "camera" && camera.stream) then();
+}
+
+/** The last calibration, kept in this browser as numbers, or null. */
+function lastTime() {
+  try { return JSON.parse(localStorage.getItem("calibration")); } catch { return null; }
+}
+
+function keep() {
+  try { localStorage.setItem("calibration", JSON.stringify({ fitted, missed, size: [W, H] })); } catch { /* storage is full or off */ }
+}
+
+/** Bring back the last calibration, then one spot to fit how the visitor sits now, as in the Mac app. */
+async function resume() {
+  const last = lastTime(), again = [["Calibrate again", calibrate]];
+  measureStage();
+  if (last.size.some((v, i) => Math.abs(v - [W, H][i]) > 1)) return showCard("The window changed size.", "", again);
+  [{ fitted, missed }, calibratedSize] = [last, last.size];
+  refit();
+  hideCard();
+  const fits = await recenter();
+  if (fits) blinkTo(playMoths);
+  else if (fits === false) showCard("That no longer fits.", "", again);
 }
 
 // ------------------------------------------------------------- calibration
@@ -594,7 +602,7 @@ function watch(spot, label, seconds, take, settle) {
 /** Quick: nine spots, then five to test, as in the Mac app. Thorough: 50 spots in two shuffled rounds, then a check
  *  of each part of the screen, with more spots wherever it still misses. */
 async function calibrate() {
-  [game, calibration, tracker, lids, view, learned, fitted] = [null, null, null, null, "eye", [], []];
+  [game, calibration, tracker, lids, view, fitted] = [null, null, null, null, "eye", []];
   picker.close();
   openWindow();
   hideCard();
@@ -675,13 +683,14 @@ function result(errors) {
   const guess = mean([...errors.keys()].map((spot) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
   const verdict = grade(missed, guess), how = `I miss by about ${missed.toFixed(1)} cm.`;
   if (verdict === "useless") return showCard("I could not really follow your eyes.", "", [again, play("Play anyway")]);
+  keep();
   if (verdict === "rough") return showCard("That went roughly.", how, [again, play("Catch moths")]);
   showCard(verdict === "good" ? "That went well." : "That went fine.", how, [play("Catch moths")]);
   const mine = calibration;
   setTimeout(() => { if (calibration === mine && view === "eye" && !task && !lids && !card.hidden) blinkTo(playMoths); }, 3500);
 }
 
-/** One spot: shift the calibration to fit how the visitor sits now. */
+/** One spot: shift the calibration to fit how the visitor sits now. Returns whether it did, or nothing if they left. */
 async function recenter() {
   if (!calibration || task || !card.hidden || lids) return;
   const got = [];
@@ -704,6 +713,7 @@ async function recenter() {
   tracker.restart();
   hideCard();
   showHud();
+  return !!shift && Math.hypot(...shift) <= MAX_RECENTER;
 }
 
 // ---------------------------------------------------------------- drawing
@@ -921,7 +931,11 @@ addEventListener("keydown", (e) => {
   }
 });
 
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && mode === "camera") leave(); });
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement) return;
+  if (mode === "camera" && !closing) leave();
+  closing = false;
+});
 
 new ResizeObserver(() => {
   const { width, height } = stage.getBoundingClientRect();

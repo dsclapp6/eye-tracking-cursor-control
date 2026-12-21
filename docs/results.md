@@ -58,20 +58,28 @@ The real photos need SciPy and the [MPIIFaceGaze dataset](https://www.mpi-inf.mp
 
 ## Pressing buttons on the website
 
-Simulated people only (`python -m benchmarks.web_select 8 25 100`): 8 of each kind, 25 presses each, on 16 buttons laid out like the website's desktop. None of them were used to choose the settings. "First version" is looking for one second without a close-up.
+Simulated people only: 24 of each kind, 25 presses each, on 16 buttons laid out like the website's desktop. None of them were used to choose the settings. "First version" is looking for one second without a close-up. Seconds are the median, averaged over three groups of eight.
 
-| | right button | wrong button | nothing in 8 s | median seconds |
+| | right button | wrong button | nothing in 8 s | seconds |
 |---|---|---|---|---|
 | tidy, blink twice, 9 dots | 100% | 0% | 0% | 2.8 |
 | tidy, look, first version | 96% | 4% | 0% | 1.4 |
-| tidy, look, now | 100% | 0% | 0% | 1.5 |
-| rough, blink twice, 9 dots | 86% | 12% | 2% | 2.8 |
-| rough, look, first version | 77% | 23% | 0% | 2.3 |
-| rough, look, now | 96% | 4% | 0% | 1.9 |
-| photo-sized errors, blink twice, 9 dots | 76% | 18% | 6% | 2.8 |
-| photo-sized errors, look, first version | 74% | 24% | 2% | 2.2 |
-| photo-sized errors, look, now | 93% | 6% | 0% | 2.0 |
+| tidy, look, now | 100% | 0% | 0% | 1.6 |
+| rough, blink twice, 9 dots | 87% | 11% | 2% | 2.8 |
+| rough, look, first version | 77% | 23% | 0% | 1.9 |
+| rough, look, now | 95% | 5% | 0% | 1.8 |
+| photo-sized errors, blink twice, 9 dots | 75% | 17% | 7% | 2.8 |
+| photo-sized errors, look, first version | 69% | 30% | 1% | 2.2 |
+| photo-sized errors, look, now | 93% | 7% | 0% | 2.0 |
 
-The simulated people notice a cursor that sits off the button and look a little the other way after 0.8 seconds. That is a guess. When they take 1.2 seconds, wrong presses rise to 10% (rough) and 12% (photo-sized errors), on 4 people. Rows may not add to 100% because of rounding.
+The simulated people notice a cursor that sits off the button and look a little the other way after 0.8 seconds. That is a guess. When they take 1.2 seconds, wrong presses rise to 11% (rough) and 13% (photo-sized errors). Rows may not add to 100% because of rounding.
+
+To repeat it, run these three groups and average them (needs Node.js):
+
+```bash
+.venv/bin/python -m benchmarks.web_select 8 25 100
+.venv/bin/python -m benchmarks.web_select 8 25 108
+.venv/bin/python -m benchmarks.web_select 8 25 116
+```
 
 Calibration dots on real photos (MPIIFaceGaze, 14 people): 9 dots miss by 5.0 cm, 25 by 3.5, 50 by 3.2.
