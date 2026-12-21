@@ -148,7 +148,7 @@ The first person to try the website with a real camera found the calibration poo
 - **Pressing** is by looking at a button for one second, with a line filling along its bottom edge. A blink or a short glance away does not reset it, and the cursor is pulled onto a nearby button. Each press also teaches the calibration a little. Blinking is now an option.
 - **The mouse and touch** always work, and a menu at the top leads to the moths, the piano, the scenes and the desktop.
 
-On simulated people (`benchmarks/web_select.py`), looking to press took 1.4 to 2.0 s against 2.8 s for the two blinks. It pressed the wrong button more often for unsteady people, 17% against 4%, because there is no close-up. That is a simulation only; real people still have to try it.
+The first version of looking to press was quick but careless: unsteady simulated people hit the wrong button 23% of the time. My first count said 17%, because the benchmark had a button that could never be pressed and gave the two versions different targets. Slowing the fill near a neighbor helped, but cost time. What worked was the old lesson again: when the gaze strays close to a second button, a close-up opens halfway through, and holding for 0.7 s inside it presses. On simulated people I had not tuned on, wrong presses fell to 4% at 1.9 s (`benchmarks/web_select.py`). Real people still have to try it.
 
 ## What it taught
 

@@ -2,7 +2,7 @@
 import { Calibration, clean, grade, mean, median } from "./gaze.js";
 import { Eye, GREEN, NIGHT, PALE, drawIris, ease, place, sheet } from "./eye.js";
 import { Moths, drawCollection } from "./moths.js";
-import { Hold, Picker, Tracker, snap } from "./pointer.js";
+import { Picker, Press, Tracker } from "./pointer.js";
 import { PretendEyes, bell, pretend } from "./sim.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -34,7 +34,7 @@ let tracker, picker, task = null, game = null; // a task (spots to look at) take
 let cursor = null, raws = [], ring = null, lastSample = 0, lastFace = 0, lids = null, shelfAt = 0;
 let calibration = null, home = null, movedSince = null, calibratedSize = null, missed = 2.5; // cm
 let fitted = [], learned = [], recent = [], thorough = true; // calibration samples, ones learned from presses, and the last second
-const hold = new Hold();
+let hold = null; // presses by looking
 let aim = null, hinted = false, pointerAt = -9;
 
 /** Match a canvas to its size on the page. */
@@ -54,6 +54,7 @@ function measureStage() {
   const real = touch ? (Math.min(screen.width, screen.height) < 500 ? 62 : 52) : 48;
   cm = mode === "camera" ? real : Math.max(W, H) / 30; // without a camera, every screen stands for a 30 cm wide one
   picker = new Picker(W, H, ZOOM, 2.6 * cm / ZOOM);
+  hold = new Press(picker, cm);
   fit($("#top"));
   showCloseUp();
 }
@@ -63,28 +64,24 @@ const at = ([x, y]) => [x * W, y * H];
 
 const showing = (el) => el.getClientRects().length > 0;
 
-/** Everything clickable on the pretend desktop, in stage pixels as if the close-up were shut. */
-function boxes() {
+/** Every button the eyes can press, in stage pixels as if the close-up were shut. */
+function targets() {
   const origin = stage.getBoundingClientRect(), k = picker.open ? picker.zoom : 1, [ox, oy] = picker.region ?? [0, 0];
-  return [...desk.querySelectorAll("[data-click]")].filter(showing).map((el) => {
+  const where = `#menu button, #card button${view === "desk" && card.hidden ? ", #desk [data-click]" : ""}`;
+  return [...stage.querySelectorAll(where)].filter(showing).map((el) => {
     const r = el.getBoundingClientRect();
     return { el, x: (r.left - origin.left) / k + ox, y: (r.top - origin.top) / k + oy, w: r.width / k, h: r.height / k };
   });
 }
-/** Everything that can be pressed by looking at it: the menu, the card's buttons, and the desktop's unless blinks click. */
-function targets() {
-  const origin = stage.getBoundingClientRect(), box = (el) => {
-    const r = el.getBoundingClientRect();
-    return { el, x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
-  };
-  const list = [...stage.querySelectorAll("#menu button, #card button")].filter(showing).map(box);
-  return view === "desk" && clicks === "dwell" && card.hidden ? [...list, ...boxes()] : list;
-}
 const zoomed = ([x, y]) => (picker.open ? [(x - picker.region[0]) * picker.zoom, (y - picker.region[1]) * picker.zoom] : [x, y]);
 
+/** Enlarge everything that can be pressed, together, around the corner of the stage. */
 function showCloseUp() {
-  desk.style.transform = picker.open
-    ? `scale(${picker.zoom}) translate(${-picker.region[0]}px, ${-picker.region[1]}px)` : "";
+  for (const el of [desk, card, $("#hud")]) {
+    el.style.transformOrigin = `${-el.offsetLeft}px ${-el.offsetTop}px`;
+    el.style.transform = picker.open
+      ? `scale(${picker.zoom}) translate(${-picker.region[0]}px, ${-picker.region[1]}px)` : "";
+  }
 }
 
 // -------------------------------------------------------------- messages
@@ -132,6 +129,7 @@ function hideCard() {
 }
 
 function showHud() {
+  if (picker?.open) { picker.close(); showCloseUp(); }
   const free = !task && card.hidden && view !== "eye", eyes = mode === "camera" && calibration && !task && view !== "eye";
   const set = (id, on) => { $(id).hidden = !on; };
   set("#menu", !task && view !== "eye");
@@ -263,7 +261,8 @@ function sample(o, t) {
   if (mode === "camera" && pointer && t - pointerAt < 1.5) p = pointer; // the mouse works too, whenever it moves
   if (p) cursor = p;
   if (mode === "camera" && o) noticeMoves(o, t);
-  press(p, t);
+  const blinks = view === "desk" && clicks === "blink" && card.hidden;
+  if (!blinks) press(p, t);
   if (!card.hidden) return;
   if (view === "moths") {
     if (lost) return; // the clock waits for them to come back
@@ -273,9 +272,9 @@ function sample(o, t) {
     if (game.over) gameOver();
     return;
   }
-  if (view !== "desk" || clicks !== "blink") return;
+  if (!blinks) return;
   const wasOpen = picker.open;
-  const hit = picker.next(t, p, !!g && g[clicks], !!g && g.cancel, boxes());
+  const hit = picker.next(t, p, !!g && g[clicks], !!g && g.cancel, targets());
   showCloseUp();
   if (picker.open !== wasOpen) {
     tracker.restart(); // the picture just changed under their eyes
@@ -288,34 +287,35 @@ function sample(o, t) {
   hit.box?.el.click();
 }
 
-/** Press what the gaze rests on for a second. The cursor is pulled onto a button within reach, and keeps to the one it holds. */
+/** Press what the gaze rests on. The cursor is pulled onto a button within reach, and keeps to the one it holds. */
 function press(p, t) {
-  if (!p) return void hold.next(undefined, t);
-  const list = targets(), reach = 1.5 * cm, held = list.find((b) => b.el === hold.target);
-  let [point, box] = snap(p, list, reach);
-  const inside = (q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h;
-  if (held && box !== held && !(box && inside(box))) { // keep to the held button, unless the gaze is on another
-    const keep = snap(p, [held], 1.6 * reach);
-    if (keep[1]) [point, box] = keep;
+  const list = targets(), wasOpen = picker.open;
+  const g = hold.look(t, p, list, mode === "camera" && p !== pointer); // a mouse is exact, so it needs no close-up
+  if (picker.open || wasOpen) showCloseUp();
+  if (picker.open !== wasOpen) {
+    tracker.restart(); // the picture just changed under their eyes
+    raws = [];
   }
-  aim = box;
-  if (box && view !== "moths") cursor = point;
-  const el = hold.next(box?.el ?? null, t);
-  if (!el) return;
-  ring = { box, t };
-  learn(box, t);
-  el.click();
+  if (!g) return;
+  aim = g.box;
+  if (g.box && view !== "moths") cursor = g.point;
+  if (!g.pressed) return;
+  learn(g.box, t);
+  ring = { box: list.find((b) => b.el === g.pressed), t };
+  aim = null;
+  g.pressed.click();
 }
 
 /** A press by eye shows where they really looked, so the calibration learns from it, gently: one spot among many. */
 function learn(box, t) {
   if (mode !== "camera" || !calibration || (pointer && t - pointerAt < 1.5)) return;
-  const obs = clean(recent.filter(([s]) => s > t - .9 && s < t - .1).map(([, o]) => o).filter((o) => o.ear > .7 * calibration.ear));
+  const obs = clean(recent.filter(([s]) => s > t - .6 && s < t - .1).map(([, o]) => o).filter((o) => o.ear > .7 * calibration.ear));
   const goal = toCm([box.x + box.w / 2, box.y + box.h / 2]);
   if (obs.length < 5 || Math.hypot(...calibration.miss(obs, goal)) > 3) return; // not clearly looking at it
   const target = goal.map((v, k) => v - calibration.offset[k]), group = `press ${t}`;
   learned = [...learned, ...obs.map((o) => ({ o, target, group }))];
-  learned = learned.filter((s) => s.group >= [...new Set(learned.map((x) => x.group))].slice(-20)[0]); // the last 20 presses
+  const last = [...new Set(learned.map((s) => s.group))].slice(-20);
+  learned = learned.filter((s) => last.includes(s.group));
   setTimeout(() => refit(calibration.offset), 0);
 }
 
@@ -370,14 +370,20 @@ const pointAt = (e) => {
   const r = stage.getBoundingClientRect();
   [pointer, pointerAt] = [[e.clientX - r.left, e.clientY - r.top], now()];
 };
-stage.addEventListener("pointermove", pointAt);
+stage.addEventListener("pointermove", (e) => {
+  pointAt(e);
+  if (mode === "camera" && e.pointerType === "mouse" && picker.open) { picker.close(); showCloseUp(); hold.rest(now()); } // nothing moves under a mouse
+});
 stage.addEventListener("pointerdown", (e) => {
   pointAt(e);
   if (mode === "mouse" && !e.target.closest("button")) blinkAt = now() + (e.pointerType === "touch" ? .5 : 0); // the eyes need time to get there
 });
 stage.addEventListener("click", (e) => { // a real click: don't press the same button again by resting on it
   const b = e.target.closest("button");
-  if (b && e.isTrusted) Object.assign(hold, { target: b, fired: true, seen: now(), lost: null });
+  if (!e.isTrusted) return;
+  picker.close();
+  showCloseUp();
+  if (b) Object.assign(hold, { target: b, fired: true, seen: now(), lost: null });
 });
 
 // ----------------------------------------------------------------- camera

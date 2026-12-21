@@ -1,10 +1,11 @@
 """Compare the website's two ways of pressing buttons, on simulated people (needs Node.js):
 
-  .venv/bin/python -m benchmarks.web_select [people per kind] [presses per person]
+  .venv/bin/python -m benchmarks.web_select [people per kind] [presses per person] [first person]
 
 before: nine calibration dots, then a slow blink opens a close-up and a second blink clicks in it.
 after:  fifty dots in two shuffled rounds, a check of each part of the screen with more dots where it misses,
-        then looking at a button for one second presses it, and every press teaches the calibration a little.
+        then looking at a button for one second presses it. Between two neighbours a close-up opens first.
+        Every press teaches the calibration a little.
 The page's own gaze.js and pointer.js do the tracking; the calibration plans and the press logic follow app.js.
 Everything here is simulated: the people, their eyes and where they look. Nobody's camera is used.
 """
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmarks.compare import PEOPLE, look
+from benchmarks.compare import PEOPLE, REAL_ERROR, look
 from tests.simulator import DISPLAY, make
 
 (W, H), CM, _ = DISPLAY
@@ -32,15 +33,24 @@ TIMEOUT = 8
 SCRIPT = """
 import readline from "node:readline";
 import { Calibration, clean, median } from "./gaze.js";
-import { Hold, Picker, Tracker, snap } from "./pointer.js";
+import { Picker, Press, Tracker } from "./pointer.js";
 const [W, H, CM] = [%d, %d, %f], keys = ["ex", "ey", "d", "ox", "oy", "fx", "fy", "ear"];
 const obs = (row) => row && Object.fromEntries(keys.map((k, i) => [k, row[i]]));
 const toPx = (p) => [Math.min(Math.max(W / 2 - p[0] * CM, 0), W - 1), Math.min(Math.max(-p[1] * CM, 0), H - 1)];
 const toCm = (p) => [(W / 2 - p[0]) / CM, -p[1] / CM];
-let t = 0, group = 0, fitted = [], checked = [], learned = [], recent = [], fit, tracker, hold, picker, boxes;
-const refit = () => { fit = new Calibration([...fitted, ...learned]); tracker = new Tracker(fit); };
+let photo, phase, t = 0, group = 0, fitted = [], checked = [], learned = [], recent = [], fit, tracker, hold, picker, boxes;
+// photo: also misses by about as much as on real photos, in waves across the screen that no calibration can learn
+const fitAll = () => {
+  const f = new Calibration([...fitted, ...learned]), point = f.point.bind(f), turn = 2 * Math.PI;
+  f.point = (o) => {
+    const [x, y] = point(o), k = Math.SQRT2;
+    return [x + k * photo[0] * Math.sin(phase + turn * (x / 40 + y / 30)), y + k * photo[1] * Math.sin(phase + turn * (x / 30 - y / 40))];
+  };
+  return f;
+};
+const refit = () => { fit = fitAll(); tracker = new Tracker(fit); };
 const answer = {
-  start(m) { [t, group, fitted, checked, learned, recent, boxes] = [0, 0, [], [], [], [], m.boxes.map(([x, y, w, h], i) => ({ x, y, w, h, i }))]; },
+  start(m) { [photo, phase] = [m.photo, m.phase]; [t, group, fitted, checked, learned, recent, boxes] = [0, 0, [], [], [], [], m.boxes.map(([x, y, w, h], i) => ({ x, y, w, h, i, el: { i } }))]; },
   collect({ rows, spot, head }) { // as calibrate() in app.js: without blinks, and without outliers unless the head turns
     const got = rows.map(obs), usual = median(got.map((o) => o.ear)), open = got.filter((o) => o.ear > .7 * usual);
     for (const o of head ? open : clean(open)) fitted.push({ o, target: toCm(spot), group });
@@ -57,30 +67,27 @@ const answer = {
     return { miss: Math.hypot(p[0] - goal[0], p[1] - goal[1]) };
   },
   keep() { fitted.push(...checked.map((s) => ({ ...s, group }))); group++; }, // the checks count too, once scored
-  ready({ how }) { refit(); [hold, picker] = [new Hold(), new Picker(W, H, 2.5, 2.6 * CM / 2.5)]; },
+  ready({ how }) { refit(); picker = new Picker(W, H, 2.5, 2.6 * CM / 2.5); hold = new Press(picker, CM); },
   frame({ row, how }) {
     t += 1 / 30;
     const o = obs(row), g = tracker.next(o, t), p = g && toPx(g.point);
     if (o) recent = [...recent.filter(([s]) => s > t - 1.2), [t, o]];
     if (how === "blink") {
       const hit = picker.next(t, p, !!g && g.blink, !!g && g.cancel, boxes);
+      if (hit || g?.blink || g?.cancel) tracker.restart(); // as app.js does when the picture changes
       const [x, y] = picker.region ?? [0, 0], z = picker.open ? picker.zoom : 1, aim = picker.open && picker.aim ? picker.aim : p;
       return { region: picker.region, cursor: aim && [(aim[0] - x) * z, (aim[1] - y) * z], hit: hit ? (hit.box ? hit.box.i : -1) : null };
     }
-    if (!p) return hold.next(undefined, t), { hit: null, cursor: null };
-    const reach = 1.5 * CM, held = boxes.find((b) => b.i === hold.target);
-    let [cursor, box] = snap(p, boxes, reach);
-    const inside = (q) => q && p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h;
-    if (held && box !== held && !inside(box) && snap(p, [held], 1.6 * reach)[1]) [cursor, box] = snap(p, [held], 1.6 * reach);
-    const i = hold.next(box ? box.i : null, t);
-    if (i === null) return { hit: null, cursor };
-    const b = boxes[i], goal = toCm([b.x + b.w / 2, b.y + b.h / 2]); // learn, as learn() in app.js
-    const seen = clean(recent.filter(([s]) => s > t - .9 && s < t - .1).map(([, q]) => q).filter((q) => q.ear > .7 * fit.ear));
+    const wasOpen = picker.open, look = hold.look(t, p, boxes, true);
+    if (picker.open !== wasOpen) tracker.restart();
+    if (!look?.pressed) return { region: picker.region, cursor: look && look.point, hit: null };
+    const b = look.box, { i } = look.pressed, goal = toCm([b.x + b.w / 2, b.y + b.h / 2]); // learn, as learn() in app.js
+    const seen = clean(recent.filter(([s]) => s > t - .6 && s < t - .1).map(([, q]) => q).filter((q) => q.ear > .7 * fit.ear));
     if (seen.length >= 5 && Math.hypot(...fit.miss(seen, goal)) <= 3) {
       learned = [...learned, ...seen.map((q) => ({ o: q, target: goal.map((v, k) => v - fit.offset[k]), group: "press " + t }))];
       const last = [...new Set(learned.map((s) => s.group))].slice(-20);
       learned = learned.filter((s) => last.includes(s.group));
-      const offset = fit.offset; fit = new Calibration([...fitted, ...learned]); fit.offset = offset; tracker.calibration = fit;
+      const offset = fit.offset; fit = fitAll(); fit.offset = offset; tracker.calibration = fit;
     }
     return { hit: i };
   },
@@ -111,9 +118,10 @@ rows = lambda obs: [list(map(float, o)) for o in obs]
 px = lambda f: (f[0] * W, f[1] * H)
 
 
-def calibrate(node, app, person, thorough, rng):
+def calibrate(node, app, person, thorough, rng, photo=False):
     """The page's two calibration plans. Returns the miss measured by the check round (thorough only)."""
-    node("start", boxes=BOXES)
+    miss = REAL_ERROR * (3.2 / 5 if thorough else 1) * photo  # 50 dots missed by 3.2 cm on the photos, 9 by 5.0
+    node("start", boxes=BOXES, photo=list(miss), phase=rng.uniform(0, 6))
     spots = [GRID[i] for i in rng.permutation(25)] + [GRID[i] for i in rng.permutation(25)] if thorough \
         else [LAMPS[i] for i in ORDER]
     for f in spots:
@@ -140,7 +148,7 @@ def calibrate(node, app, person, thorough, rng):
     return np.mean([e for e in errors.values() if e is not None])
 
 
-def press(node, app, person, target, how):
+def press(node, app, person, target, how, linger=.4):
     """One attempt to press BOXES[target]. Returns (pressed box or None, seconds).
     Like a real person, they watch the cursor: when it sits off the button, they look a little the other way."""
     x, y, w, h = BOXES[target]
@@ -162,28 +170,35 @@ def press(node, app, person, target, how):
         region, cursor = out.get("region") and np.array(out["region"]), out.get("cursor")
         if out["hit"] is not None:
             person.shut = False
-            return (out["hit"] if out["hit"] >= 0 else None), person.t - began
+            seconds = person.t - began
+            while person.t - began < seconds + linger:  # the eyes stay a moment to see what happened
+                _, o, _ = person()
+                again = node("frame", row=o and list(map(float, o._replace(d=o.d * app.d_scale))), how=how)["hit"]
+                assert again is None, "pressed something else on the way out"
+            return (out["hit"] if out["hit"] >= 0 else None), seconds
     person.shut = False
     return None, TIMEOUT
 
 
-def main(n_people=4, n_presses=25):
+def main(n_people=4, n_presses=25, first=0):
     print("SIMULATED people only. Each tries to press random buttons on the website's desktop, "
           f"{len(BOXES)} buttons on a {W}x{H} screen.\n")
-    print(f"{'':26}{'pressed':>9}{'wrong':>8}{'none':>7}{'seconds':>9}{'check miss':>12}")
+    print(f"{'':32}{'pressed':>9}{'wrong':>8}{'none':>7}{'seconds':>9}{'check miss':>12}")
     with tempfile.TemporaryDirectory() as tmp:
         node = Node(Path(tmp))
-        for kind in ("tidy", "rough"):
+        for kind, traits in (("tidy", "tidy"), ("rough", "rough"), ("photo", "rough")):
             for how, thorough, name in (("blink", False, "before: blink, 9 dots"), ("dwell", True, "after: look 1 s, 50 dots")):
                 right = wrong = none = 0
                 times, checks = [], []
-                for seed in range(n_people):
+                for seed in range(first, first + n_people):
                     rng = np.random.default_rng(seed)
-                    app, person, _ = make(seed, **PEOPLE[kind])
-                    checks.append(calibrate(node, app, person, thorough, rng))
+                    app, person, _ = make(seed, **PEOPLE[traits])
+                    checks.append(calibrate(node, app, person, thorough, rng, kind == "photo"))
                     node("ready", how=how)
                     person.natural_blinks = True
-                    for target in rng.integers(len(BOXES), size=n_presses):
+                    order = np.random.default_rng(1000 + seed)
+                    targets = np.cumsum(order.integers(1, len(BOXES), size=n_presses)) % len(BOXES)  # no repeats
+                    for target in targets:
                         hit, seconds = press(node, app, person, int(target), how)
                         right += hit == target
                         wrong += hit is not None and hit != target
@@ -192,11 +207,12 @@ def main(n_people=4, n_presses=25):
                             times.append(seconds)
                 total = right + wrong + none
                 check = f"{np.mean(checks):.1f} cm" if thorough else ""
-                print(f"{kind + ', ' + name:26}{right / total:9.0%}{wrong / total:8.0%}{none / total:7.0%}"
+                print(f"{kind + ', ' + name:32}{right / total:9.0%}{wrong / total:8.0%}{none / total:7.0%}"
                       f"{np.median(times):9.1f}{check:>12}")
         node.p.stdin.close()
         node.p.wait()
-    print("\npressed: the right button within 8 s. wrong: another button. none: nothing in 8 s. "
+    print("\ntidy: a steady gaze. rough: webcam-like jitter. photo: rough, plus errors as large as on real photos."
+          "\npressed: the right button within 8 s. wrong: another button. none: nothing in 8 s. "
           "seconds: median time to a right press.")
 
 

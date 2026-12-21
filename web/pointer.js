@@ -199,3 +199,47 @@ export class Hold {
     return this.target;
   }
 }
+
+/** Press by looking, with a close-up when it is unclear which of two neighbours the gaze is on. */
+export class Press extends Hold {
+  /** picker: the close-up it opens. cm: pixels in one. */
+  constructor(picker, cm) { super(); Object.assign(this, { picker, cm, rested: -Infinity }); }
+
+  /** p: gaze on the screen, or null. boxes: every button. closeUp: whether one may open.
+   *  Returns null without a gaze, or { box, point, pressed }: the button and cursor as drawn, and the element to press. */
+  look(t, p, boxes, closeUp) {
+    const { picker, cm } = this;
+    if (!p) return this.next(undefined, t), null;
+    if (picker.open) {
+      picker.next(t, p, false, false, boxes);
+      if (!picker.open) return this.rest(t), { box: null, point: p, pressed: null }; // nothing chosen in time
+      const [x, y] = picker.region, z = picker.zoom, { box, aim } = picker;
+      this.seconds = .7;
+      const pressed = this.next(box?.el ?? null, t);
+      if (pressed) { picker.close(); this.rest(t); }
+      return { pressed, point: [(aim[0] - x) * z, (aim[1] - y) * z],
+        box: box && { el: box.el, x: (box.x - x) * z, y: (box.y - y) * z, w: box.w * z, h: box.h * z } };
+    }
+    const reach = 1.5 * cm, held = boxes.find((b) => b.el === this.target);
+    const gap = (b) => Math.hypot(Math.max(b.x - p[0], 0, p[0] - b.x - b.w), Math.max(b.y - p[1], 0, p[1] - b.y - b.h));
+    let [point, box] = snap(p, boxes, reach);
+    if (held && box !== held && !(box && gap(box) === 0)) { // keep to the held button, unless the gaze is on another
+      const keep = snap(p, [held], 1.6 * reach);
+      if (keep[1]) [point, box] = keep;
+    }
+    if (t < this.rested) return { box: null, point: p, pressed: null };
+    if (box?.el !== this.target) this.unsure = false;
+    if (box && this.held > .3) this.unsure ||= Math.min(...boxes.filter((b) => b !== box).map(gap)) - gap(box) < .6 * cm;
+    this.seconds = 1;
+    const pressed = this.next(box?.el ?? null, t);
+    if (closeUp && this.unsure && !pressed && this.held >= .5 && box?.el === this.target && !this.fired) {
+      picker.next(t, p, true, false, boxes);
+      this.reset();
+      return { box: null, point: p, pressed: null };
+    }
+    return { box, point, pressed };
+  }
+
+  /** The picture just changed back: give the eyes time to leave, so they don't press what is now under them. */
+  rest(t) { this.reset(); this.rested = t + .5; }
+}

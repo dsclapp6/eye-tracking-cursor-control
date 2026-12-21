@@ -95,7 +95,7 @@ Both photo results use nine calibration photos. Simulated people are a stand-in,
 
 ## The website
 
-[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. There, looking at a button for one second presses it, a line filling along its bottom edge as you hold, and the mouse and touch always work too. Blinking to click, with a close-up that enlarges 2.5 times, is an option.
+[`web/`](web/) holds the browser version: plain files, with no build step. It uses the same measuring, calibration, steadying and blink rules, rewritten in JavaScript. There, looking at a button for one second presses it, a line filling along its bottom edge as you hold. If the gaze strays near a second button, a close-up opens first. The mouse and touch always work too. Blinking to click, with a close-up that enlarges 2.5 times, is an option.
 
 ```bash
 python3 -m http.server 8000 --directory web

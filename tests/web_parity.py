@@ -21,12 +21,24 @@ BOXES = [(100, 100, 120, 60), (300, 120, 60, 40), (700, 500, 200, 120), (1300, 9
 SCRIPT = """
 import fs from "node:fs";
 import { observe, Calibration, grade } from "./gaze.js";
-import { Tracker, Picker } from "./pointer.js";
+import { Press, Tracker, Picker } from "./pointer.js";
 const data = JSON.parse(fs.readFileSync(0)), keys = ["ex", "ey", "d", "ox", "oy", "fx", "fy", "ear"];
 const obs = (row) => row && Object.fromEntries(keys.map((k, i) => [k, row[i]]));
+// two keys side by side: resting at x presses which, after how long, and did a close-up open?
+const press = (x) => {
+  const picker = new Picker(1512, 982, 2.5, 52), hold = new Press(picker, 50.2);
+  const keys = [0, 1].map((el) => ({ el: "ab"[el], x: 500 + 134 * el, y: 230, w: 126, h: 420 }));
+  for (let i = 0, closeUp = false; i < 90; i++) {
+    const [ox, oy] = picker.region ?? [0, 0], z = picker.open ? picker.zoom : 1; // the eyes follow the key as it moves
+    const g = hold.look(i / 30, [(x - ox) * z, (440 - oy) * z], keys, true);
+    closeUp ||= picker.open;
+    if (g.pressed) return [g.pressed, i / 30, closeUp, picker.open];
+  }
+};
 const boxes = data.boxes.map(([x, y, w, h]) => ({ x, y, w, h }));
 console.log(JSON.stringify({
   grades: [[2.9, 2.9], [2.2, 2.9], [1.4, 2.9], [.6, 2.9], [6.7, 8], [5.2, 9], [4.5, 9.1], [2, 8]].map((g) => grade(...g)),
+  presses: [563, 616, 644].map(press),
   faces: data.faces.map(({ points, pose, w, h }) => { const o = observe(points, pose, w, h); return keys.map((k) => o[k]); }),
   people: data.people.map(({ rows, targets, groups, frames, tests }) => {
     const fit = new Calibration(rows.map((r, i) => ({ o: obs(r), target: targets[i], group: groups[i] })));
@@ -117,6 +129,9 @@ def simulated():
     same("observe", seen, js["faces"])
     # a phone and then a laptop: eyes that never move must not be praised because the screen is small
     assert js["grades"] == ["useless", "rough", "normal", "good", "useless", "rough", "normal", "good"], js["grades"]
+    (k1, t1, *middle), (k2, t2, *left), (k3, _, *right) = js["presses"]
+    assert (k1, k2, k3) == ("a", "a", "b") and middle == [False, False] and left == right == [True, False], js["presses"]
+    assert .95 < t1 < 1.1 and 1.1 < t2 < 1.4, js["presses"]
     clicks = 0
     for i, ((obs, targets, groups, frames), theirs) in enumerate(zip(people, js["people"])):
         fit = Calibration(obs, targets, groups)
