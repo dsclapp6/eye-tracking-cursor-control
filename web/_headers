@@ -6,3 +6,9 @@
   Strict-Transport-Security: max-age=31536000
 /mediapipe/*
   Cache-Control: public, max-age=604800
+
+# no-transform stops Cloudflare adding its analytics script to the pages.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/about
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
