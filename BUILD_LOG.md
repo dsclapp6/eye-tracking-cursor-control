@@ -140,6 +140,16 @@ The whole visit, from calibration to the game, has been tested with simulated ey
 
 On the real photos the typical miss is 3.0 cm up and down against 2.2 cm sideways. The eyelids cover the top and bottom of the iris, and the eye opening is much wider than it is tall, so there is less to measure. More calibration dots help: with 27 photos instead of nine, the miss falls from 4.5 to 3.3 cm overall. But nobody wants to look at 27 dots before using a mouse, so I kept nine.
 
+### The website after someone tried it
+
+The first person to try the website with a real camera found the calibration poor, could not press buttons by blinking, and could not find anything past the moths. So the site changed:
+
+- **Calibration** now has two kinds. Thorough, the default, shows 50 dots in two shuffled rounds, then checks nine parts of the screen and adds dots wherever it still misses. Quick keeps the nine dots. I chose this on the real photos: with 14 people, 9 dots missed by 5.0 cm, 25 by 3.5 and 50 by 3.2. Richer models gained at most 0.05 cm, which is noise, so the model stayed.
+- **Pressing** is by looking at a button for one second, with a line filling along its bottom edge. A blink or a short glance away does not reset it, and the cursor is pulled onto a nearby button. Each press also teaches the calibration a little. Blinking is now an option.
+- **The mouse and touch** always work, and a menu at the top leads to the moths, the piano, the scenes and the desktop.
+
+On simulated people (`benchmarks/web_select.py`), looking to press took 1.4 to 2.0 s against 2.8 s for the two blinks. It pressed the wrong button more often for unsteady people, 17% against 4%, because there is no close-up. That is a simulation only; real people still have to try it.
+
 ## What it taught
 
 - A coarse measurement can still be useful if the thing around it changes. Enlarging the picture did far more than any filter.

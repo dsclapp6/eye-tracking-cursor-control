@@ -165,3 +165,37 @@ export class Picker {
     return hit;
   }
 }
+
+/** Press by looking: true once the gaze has rested on one target for `seconds`. Web only, for now.
+ *  next(target, t): target is what the gaze is on (null for nothing), or undefined while there is no gaze.
+ *  Glancing elsewhere for up to `grace` seconds, or losing the gaze (a blink) for up to `gap`, keeps the count. */
+export class Hold {
+  constructor(seconds = 1, grace = .15, gap = .6) {
+    Object.assign(this, { seconds, grace, gap });
+    this.reset();
+  }
+
+  reset() { [this.target, this.held, this.seen, this.t, this.fired, this.lost] = [null, 0, -Infinity, null, false, null]; }
+
+  /** How far the ring has filled, 0 to 1. */
+  get part() { return this.target && !this.fired ? Math.min(this.held / this.seconds, 1) : 0; }
+
+  next(target, t) {
+    const dt = this.t === null ? 0 : Math.min(t - this.t, .1);
+    this.t = t;
+    if (target === undefined) { // no gaze: wait, unless it lasts
+      this.lost ??= t;
+      if (t - this.lost > this.gap) this.reset();
+      return null;
+    }
+    if (this.lost !== null) [this.seen, this.lost] = [this.seen + t - this.lost, null]; // the time without gaze is not a glance
+    if (target === this.target) this.seen = t;
+    else if (t - this.seen > this.grace) [this.target, this.held, this.fired, this.seen] = [target, 0, false, t];
+    else return null; // a short glance elsewhere: keep the count, but don't add to it
+    if (!this.target || this.fired) return null;
+    this.held += dt;
+    if (this.held < this.seconds) return null;
+    this.fired = true; // looking away re-arms it
+    return this.target;
+  }
+}

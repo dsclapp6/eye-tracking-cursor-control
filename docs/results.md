@@ -55,3 +55,16 @@ The real photos need SciPy and the [MPIIFaceGaze dataset](https://datasets.d2.mp
 .venv/bin/python -m pip install scipy
 .venv/bin/python -m benchmarks.real_faces path/to/MPIIFaceGaze
 ```
+
+## Pressing buttons on the website
+
+Simulated people only (`python -m benchmarks.web_select`): 4 of each kind, 25 presses each, on the website's 16 desktop buttons. The page's own gaze.js and pointer.js do the tracking.
+
+| | right button | wrong button | nothing in 8 s | median seconds | check miss |
+|---|---|---|---|---|---|
+| tidy, before: blink twice, 9 dots | 100% | 0% | 0% | 2.8 | |
+| tidy, after: look 1 s, 50 dots | 91% | 1% | 8% | 1.4 | 0.7 cm |
+| rough, before: blink twice, 9 dots | 93% | 4% | 3% | 2.8 | |
+| rough, after: look 1 s, 50 dots | 78% | 17% | 5% | 2.0 | 1.2 cm |
+
+Calibration dots on real photos (MPIIFaceGaze, 14 people): 9 dots miss by 5.0 cm, 25 by 3.5, 50 by 3.2.

@@ -199,7 +199,7 @@ export class Moths {
   get over() { return this.left <= 0; }
 
   place(thing) {
-    const m = this.beam * .7, top = 70; // clear of the buttons along the top
+    const m = this.beam * .7, top = this.width < 760 ? 130 : 80; // clear of the buttons along the top
     let spot = [this.width / 2, this.height / 2];
     for (let i = 0; i < 30; i++) {
       spot = [rand(m, this.width - m), rand(top + m, this.height - Math.max(m, 110))];
@@ -306,7 +306,7 @@ export class Moths {
 export function drawCollection(c, w, h, caught, grown) {
   c.fillStyle = NIGHT;
   c.fillRect(0, 0, w, h);
-  const room = h * (w < 760 ? .56 : .6), top = 64, n = Math.max(caught.length, 1);
+  const room = h * (w < 760 ? .56 : .6), top = w < 760 ? 120 : 80, n = Math.max(caught.length, 1);
   let size = 0, across = 1;
   for (let k = 1; k <= n; k++) { // the number of columns that lets them be largest
     const s = Math.min(w * .92 / k / 2.3, (room - top) / Math.ceil(n / k) / 2.2, 130);

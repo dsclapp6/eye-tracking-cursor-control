@@ -2,11 +2,12 @@
 import { Calibration, clean, grade, mean, median } from "./gaze.js";
 import { Eye, GREEN, NIGHT, PALE, drawIris, ease, place, sheet } from "./eye.js";
 import { Moths, drawCollection } from "./moths.js";
-import { Picker, Tracker } from "./pointer.js";
+import { Hold, Picker, Tracker, snap } from "./pointer.js";
 import { PretendEyes, bell, pretend } from "./sim.js";
 
 const $ = (selector) => document.querySelector(selector);
 const stage = $("#stage"), desk = $("#desk"), ink = $("#ink"), c = ink.getContext("2d"), card = $("#card");
+const top = $("#top").getContext("2d"); // the cursor, above the buttons
 const now = () => performance.now() / 1000;
 const clip = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, p) => a + (b - a) * p;
@@ -14,6 +15,12 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 
 const LAMPS = [.08, .5, .92].flatMap((y) => [.06, .5, .94].map((x) => [x, y])), ORDER = [4, 0, 8, 2, 6, 1, 7, 3, 5];
 const TEST = [[.25, .25], [.75, .3], [.5, .55], [.28, .75], [.72, .75]];
+// Thorough: two rounds over 25 spots, edges and corners included. On real photos of 14 people, 9 dots missed by
+// 5.0 cm, 25 by 3.5 and 50 by 3.2. Richer models than gaze.js's did no better there, so it stays.
+const GRID = [.06, .28, .5, .72, .94].flatMap((y) => [.04, .27, .5, .73, .96].map((x) => [x, y]));
+// then one spot in each part of the screen, between the grid's spots, to find where it still misses
+const CHECK = [[.15, .16], [.5, .16], [.85, .16], [.15, .5], [.5, .39], [.85, .5], [.15, .84], [.5, .84], [.85, .84]];
+const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 const SETTLE = .8, COLLECT = .7, HEAD = 5; // s, as in the Mac app
 const TRAVEL = .3; // s, for the iris to reach the next spot
 const MAX_RECENTER = 5; // cm
@@ -21,11 +28,14 @@ const ZOOM = 2.5; // the Mac app uses 6, but these buttons are much bigger
 
 let mode = null;      // mouse or camera, or null on the front page
 let view = "eye";     // eye, moths, shelf (what was caught) or desk
-let clicks = "blink"; // or dwell
+let clicks = "dwell"; // or blink
 let W = 0, H = 0, cm = 1; // stage size in pixels, and pixels per centimeter
 let tracker, picker, task = null, game = null; // a task (spots to look at) takes over from everything else
 let cursor = null, raws = [], ring = null, lastSample = 0, lastFace = 0, lids = null, shelfAt = 0;
 let calibration = null, home = null, movedSince = null, calibratedSize = null, missed = 2.5; // cm
+let fitted = [], learned = [], recent = [], thorough = true; // calibration samples, ones learned from presses, and the last second
+const hold = new Hold();
+let aim = null, hinted = false, pointerAt = -9;
 
 /** Match a canvas to its size on the page. */
 function fit(canvas) {
@@ -44,6 +54,7 @@ function measureStage() {
   const real = touch ? (Math.min(screen.width, screen.height) < 500 ? 62 : 52) : 48;
   cm = mode === "camera" ? real : Math.max(W, H) / 30; // without a camera, every screen stands for a 30 cm wide one
   picker = new Picker(W, H, ZOOM, 2.6 * cm / ZOOM);
+  fit($("#top"));
   showCloseUp();
 }
 const toPx = (p) => [clip(W / 2 - p[0] * cm, 0, W - 1), clip(-p[1] * cm, 0, H - 1)];
@@ -60,6 +71,15 @@ function boxes() {
     return { el, x: (r.left - origin.left) / k + ox, y: (r.top - origin.top) / k + oy, w: r.width / k, h: r.height / k };
   });
 }
+/** Everything that can be pressed by looking at it: the menu, the card's buttons, and the desktop's unless blinks click. */
+function targets() {
+  const origin = stage.getBoundingClientRect(), box = (el) => {
+    const r = el.getBoundingClientRect();
+    return { el, x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
+  };
+  const list = [...stage.querySelectorAll("#menu button, #card button")].filter(showing).map(box);
+  return view === "desk" && clicks === "dwell" && card.hidden ? [...list, ...boxes()] : list;
+}
 const zoomed = ([x, y]) => (picker.open ? [(x - picker.region[0]) * picker.zoom, (y - picker.region[1]) * picker.zoom] : [x, y]);
 
 function showCloseUp() {
@@ -69,10 +89,18 @@ function showCloseUp() {
 
 // -------------------------------------------------------------- messages
 
-let sayUntil = 0;
-function say(text, seconds = 3) {
+let sayUntil = 0, sayNext = null;
+function say(text, seconds = 3, then = null) {
   if ($("#say").textContent !== text) $("#say").textContent = text;
   sayUntil = text ? now() + seconds : 0;
+  sayNext = then;
+}
+
+/** The first time there are buttons to press, say how. then: [text, seconds] to say next. */
+function hint(then = null) {
+  if (hinted) return then && say(...then);
+  hinted = true;
+  say(mode === "mouse" ? "Click a button, or rest on it for one second." : "Look at a button for one second to press it.", 4, then);
 }
 
 /** Show words and buttons over the picture. buttons: [label, action]; the first is the main one. */
@@ -104,12 +132,15 @@ function hideCard() {
 }
 
 function showHud() {
-  const free = !task && card.hidden && view !== "eye", eyes = mode === "camera" && calibration && free;
+  const free = !task && card.hidden && view !== "eye", eyes = mode === "camera" && calibration && !task && view !== "eye";
   const set = (id, on) => { $(id).hidden = !on; };
+  set("#menu", !task && view !== "eye");
   set("#clicks", free && view === "desk");
-  set("#recenter", eyes);
+  set("#recenter", eyes && card.hidden);
   set("#again", eyes);
-  $("#clicks").textContent = clicks === "blink" ? "Blink to click" : "Stare to click";
+  $("#clicks").setAttribute("aria-pressed", clicks === "blink");
+  const here = view === "moths" ? "moths" : view !== "desk" ? "" : $("#piano").hidden ? ($("#scenes").hidden ? "desk" : "scenes") : "piano";
+  for (const b of $("#menu").children) b.toggleAttribute("aria-current", b.dataset.mode === here);
   stage.className = `${mode} ${task || view !== "desk" ? "dark" : ""}`;
 }
 
@@ -152,14 +183,28 @@ function note(i) {
   $(".keys").append(key);
 });
 
-const openPiano = (open) => { $("#piano").hidden = !open; };
+/** Show one window on the desktop, or none. */
+function openWindow(name = null) {
+  for (const w of desk.querySelectorAll(".window")) w.hidden = w.id !== name;
+  showHud();
+}
+
+/** The menu: moths, piano, scenes or the bare desktop. */
+function go(where) {
+  if (task || lids || !mode) return;
+  if (where === "moths") return blinkTo(playMoths);
+  const show = () => { if (view !== "desk") say(""), toDesktop(); openWindow(where === "desk" ? null : where); };
+  if (view === "desk") show();
+  else blinkTo(show);
+}
 
 desk.addEventListener("click", ({ target }) => {
   const b = target.closest("button");
   if (!b) return;
-  if (b.dataset.app === "moths") blinkTo(playMoths);
-  else if (b.dataset.app) openPiano(true);
-  else if ("close" in b.dataset) openPiano(false);
+  if (b.dataset.app === "moths") go("moths");
+  else if (b.dataset.app) openWindow(b.dataset.app);
+  else if ("close" in b.dataset) openWindow();
+  else if (b.dataset.scene) stage.dataset.scene = b.dataset.scene;
   else if (b.dataset.key) {
     note(+b.dataset.key);
     b.classList.add("lit");
@@ -168,14 +213,14 @@ desk.addEventListener("click", ({ target }) => {
 });
 
 function playMoths() {
-  openPiano(false);
+  openWindow();
   hideCard();
   view = "moths";
   // the light reaches twice as far as this visitor's own error, so the game is fair at webcam accuracy
   const beam = Math.min(Math.max(2 * missed, 2.5) * cm, .3 * Math.min(W, H));
   game = new Moths(W, H, beam, clip(cm, 26, 46));
   tracker.restart();
-  say("Hold your light on a moth.", 4);
+  hint(["Hold your light on a moth.", 4]);
   showHud();
 }
 
@@ -183,16 +228,16 @@ function toDesktop() {
   [game, view] = [null, "desk"];
   hideCard();
   showHud();
-  how();
+  if (clicks === "blink") how();
+  else hint();
 }
 
 function how() {
-  say(mode === "mouse" ? "Click a button to zoom in, then click it again."
-    : clicks === "blink" ? "Blink slowly to zoom in, then again to click." : "Stare to zoom in, then again to click.", 6);
+  say(clicks === "blink" ? "Blink slowly to zoom in, then again to click." : "Look at a button for one second to press it.", 5);
 }
 
 function gameOver() {
-  const n = game.caught.length, again = ["Play again", () => blinkTo(playMoths)], other = ["Try a desktop", () => blinkTo(toDesktop)];
+  const n = game.caught.length, again = ["Play again", () => blinkTo(playMoths)], other = ["Try a desktop", () => go("desk")];
   [view, shelfAt] = ["shelf", now()];
   showCard(n === 0 ? "They all got away." : n === 1 ? "1 moth" : `${n} moths`,
     mode === "camera" ? `Caught by eye, give or take ${missed.toFixed(1)} cm.` : "Now try it with your eyes.",
@@ -209,13 +254,16 @@ function sample(o, t) {
   const lost = t - lastFace > .5;
   if (mode === "camera" && lost && (task || (calibration && card.hidden))) say("Come closer. I can't see your face.", .4);
   if (task) return task.sample(o, t);
-  if (!tracker || !card.hidden || lids) return;
-  const g = tracker.next(o, t), p = g && toPx(g.point);
-  if (g) {
-    raws = [...raws, toPx(g.raw)].slice(-12);
-    cursor = p;
-  }
+  if (!tracker || lids) return;
+  if (o) recent = [...recent.filter(([s]) => s > t - 1.2), [t, o]];
+  const g = tracker.next(o, t);
+  let p = g && toPx(g.point);
+  if (g) raws = [...raws, toPx(g.raw)].slice(-12);
+  if (mode === "camera" && pointer && t - pointerAt < 1.5) p = pointer; // the mouse works too, whenever it moves
+  if (p) cursor = p;
   if (mode === "camera" && o) noticeMoves(o, t);
+  press(p, t);
+  if (!card.hidden) return;
   if (view === "moths") {
     if (lost) return; // the clock waits for them to come back
     const happened = game.step(dt, p);
@@ -224,7 +272,7 @@ function sample(o, t) {
     if (game.over) gameOver();
     return;
   }
-  if (view !== "desk") return;
+  if (view !== "desk" || clicks !== "blink") return;
   const wasOpen = picker.open;
   const hit = picker.next(t, p, !!g && g[clicks], !!g && g.cancel, boxes());
   showCloseUp();
@@ -234,9 +282,47 @@ function sample(o, t) {
     say("");
   }
   if (!hit) return;
-  ring = { p: hit.point, t, hit: !!hit.box }; // green only when the click landed on something
+  ring = { p: hit.point, t, hit: !!hit.box }; // where the blink clicked: green only when it landed on something
   cursor = hit.point;
   hit.box?.el.click();
+}
+
+/** Press what the gaze rests on for a second. The cursor is pulled onto a button within reach, and keeps to the one it holds. */
+function press(p, t) {
+  if (!p) return void hold.next(undefined, t);
+  const list = targets(), reach = 1.5 * cm, held = list.find((b) => b.el === hold.target);
+  let [point, box] = snap(p, list, reach);
+  const inside = (q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h;
+  if (held && box !== held && !(box && inside(box))) { // keep to the held button, unless the gaze is on another
+    const keep = snap(p, [held], 1.6 * reach);
+    if (keep[1]) [point, box] = keep;
+  }
+  aim = box;
+  if (box && view !== "moths") cursor = point;
+  const el = hold.next(box?.el ?? null, t);
+  if (!el) return;
+  ring = { box, t };
+  learn(box, t);
+  el.click();
+}
+
+/** A press by eye shows where they really looked, so the calibration learns from it, gently: one spot among many. */
+function learn(box, t) {
+  if (mode !== "camera" || !calibration || (pointer && t - pointerAt < 1.5)) return;
+  const obs = clean(recent.filter(([s]) => s > t - .9 && s < t - .1).map(([, o]) => o).filter((o) => o.ear > .7 * calibration.ear));
+  const goal = toCm([box.x + box.w / 2, box.y + box.h / 2]);
+  if (obs.length < 5 || Math.hypot(...calibration.miss(obs, goal)) > 3) return; // not clearly looking at it
+  const target = goal.map((v, k) => v - calibration.offset[k]), group = `press ${t}`;
+  learned = [...learned, ...obs.map((o) => ({ o, target, group }))];
+  learned = learned.filter((s) => s.group >= [...new Set(learned.map((x) => x.group))].slice(-20)[0]); // the last 20 presses
+  setTimeout(() => refit(calibration.offset), 0);
+}
+
+function refit(offset = [0, 0]) {
+  calibration = new Calibration([...fitted, ...learned]);
+  calibration.offset = offset;
+  if (tracker) tracker.calibration = calibration;
+  else tracker = new Tracker(calibration);
 }
 
 function noticeMoves(o, t) {
@@ -278,11 +364,19 @@ function useMouse() {
   blinkTo(playMoths);
 }
 
-ink.addEventListener("pointermove", (e) => { if (mode === "mouse") pointer = [e.offsetX, e.offsetY]; });
-ink.addEventListener("pointerdown", (e) => {
-  if (mode !== "mouse") return;
-  pointer = [e.offsetX, e.offsetY];
-  blinkAt = now() + (e.pointerType === "touch" ? .5 : 0); // after a tap, the eyes need time to get there
+// The real mouse and finger work everywhere; the canvas lets them through to the buttons.
+const pointAt = (e) => {
+  const r = stage.getBoundingClientRect();
+  [pointer, pointerAt] = [[e.clientX - r.left, e.clientY - r.top], now()];
+};
+stage.addEventListener("pointermove", pointAt);
+stage.addEventListener("pointerdown", (e) => {
+  pointAt(e);
+  if (mode === "mouse" && !e.target.closest("button")) blinkAt = now() + (e.pointerType === "touch" ? .5 : 0); // the eyes need time to get there
+});
+stage.addEventListener("click", (e) => { // a real click: don't press the same button again by resting on it
+  const b = e.target.closest("button");
+  if (b && e.isTrusted) Object.assign(hold, { target: b, fired: true, seen: now(), lost: null });
 });
 
 // ----------------------------------------------------------------- camera
@@ -296,8 +390,8 @@ let attempt = 0;
 async function useCamera() {
   if (camera.stream) return;
   const mine = ++attempt, stale = () => mode !== "camera" || mine !== attempt; // left, or left and asked again
-  [tracker, calibration, game, raws, cursor, home, task, lids] = [null, null, null, [], null, null, null, null];
-  openPiano(false);
+  [tracker, calibration, game, raws, cursor, home, task, lids, pointer] = [null, null, null, [], null, null, null, null, null];
+  openWindow();
   openStage("camera");
   showCard("Allow the camera.", "", [["Cancel", leave]]);
   try {
@@ -371,8 +465,8 @@ function leave() {
   mode = null;
   stopCamera();
   if (document.fullscreenElement) document.exitFullscreen();
-  [tracker, calibration, game, raws, cursor, ring, task, lids, calibratedSize] = [null, null, null, [], null, null, null, null, null];
-  openPiano(false);
+  [tracker, calibration, game, raws, cursor, ring, task, lids, calibratedSize, pointer] = [null, null, null, [], null, null, null, null, null, null];
+  openWindow();
   hideCard();
   say("");
   stage.hidden = true;
@@ -382,15 +476,15 @@ function leave() {
 
 /** Before calibrating: is there a face, enough light, a sensible distance? Meanwhile the big eye copies the visitor's. */
 function setUp() {
-  showCard("Getting ready.", "", [["Start", begin]]);
-  const start = card.querySelector("button"), began = now();
+  showCard("Getting ready.", "", [["Start", () => begin(true)], ["Quick", () => begin(false)]]);
+  const [start, quick] = card.querySelectorAll("button"), began = now();
   const small = sheet(32, 24).getContext("2d", { willReadFrequently: true });
   start.disabled = true;
   const look = () => {
     if (!start.isConnected || mode !== "camera") return;
     requestAnimationFrame(look);
     const { video, face, ready, times } = camera;
-    start.disabled = !face;
+    start.disabled = quick.disabled = !face;
     if (!ready) return setCard("Getting ready.", now() - began > 8 ? "The face finder is an 8 MB download." : "");
     if (!face) return setCard("Come closer.", "I can't see your face.");
     if (times.length === 20 && 19 / (times[19] - times[0]) < 10) clicks = "dwell"; // too slow to time a blink
@@ -398,7 +492,7 @@ function setUp() {
     if (d >= 85) setCard("Come closer.", "I see your eyes best at arm's length.");
     else if (d <= 22) setCard("Move back a little.", "I see your eyes best at arm's length.");
     else if (light) setCard(light, "I need to see your eyes clearly.");
-    else setCard("Follow the iris.", matchMedia("(pointer: coarse)").matches ? "Prop up your phone and keep your head still." : "Keep your head still.");
+    else setCard("Follow the dot with your eyes.", matchMedia("(pointer: coarse)").matches ? "Prop up your phone and keep your head still." : "Keep your head still.");
   };
   look();
 }
@@ -416,7 +510,8 @@ function lightOn(face, video, small) {
   return mean(skin) < 50 ? "Find more light." : mean(rest) - mean(skin) > 70 ? "Turn toward the light." : "";
 }
 
-async function begin() {
+async function begin(full) {
+  thorough = full;
   if (!document.fullscreenElement) await stage.requestFullscreen?.().catch(() => {}); // a bigger window is easier to hit
   await new Promise((done) => setTimeout(done, 500)); // until the new size has settled
   if (mode === "camera" && camera.stream) calibrate();
@@ -482,57 +577,84 @@ function watch(spot, label, seconds, take, settle) {
   });
 }
 
+/** Quick: nine spots, then five to test, as in the Mac app. Thorough: 50 spots in two shuffled rounds, then a check
+ *  of each part of the screen, with more spots wherever it still misses. */
 async function calibrate() {
-  [game, calibration, tracker, lids, view] = [null, null, null, null, "eye"];
+  [game, calibration, tracker, lids, view, learned, fitted] = [null, null, null, null, "eye", [], []];
   picker.close();
-  openPiano(false);
+  openWindow();
   hideCard();
   say("");
   measureStage();
   calibratedSize = [W, H];
-  const samples = [];
+  let group = 0;
+  const collect = async (spot, label, seconds, settle, head = false) => {
+    const got = [], g = group++;
+    await watch(spot, label, seconds, (o) => got.push(o), settle);
+    const usual = median(got.map((o) => o.ear)), open = got.filter((o) => o.ear > .7 * usual); // without blinks
+    for (const o of head ? open : clean(open)) fitted.push({ o, target: toCm(at(spot)), group: g });
+  };
   try {
     await comeOut();
-    for (const [group, i] of [...ORDER, 4].entries()) {
-      const head = group === 9, got = [];
-      await watch(LAMPS[i], head ? "Look here and slowly turn your head." : group === 0 ? "Follow me." : "", head ? HEAD : COLLECT,
-        (o) => got.push(o), head || group === 0 ? 2 : SETTLE);
-      const usual = median(got.map((o) => o.ear)), open = got.filter((o) => o.ear > .7 * usual); // without blinks
-      for (const o of head ? open : clean(open)) samples.push({ o, target: toCm(at(LAMPS[i])), group });
+    const spots = thorough ? [...shuffle(GRID), ...shuffle(GRID)] : ORDER.map((i) => LAMPS[i]);
+    for (const [i, spot] of spots.entries()) {
+      await collect(spot, i ? "" : "Follow the dot with your eyes.", thorough ? .5 : COLLECT, i ? (thorough ? .7 : SETTLE) : 2);
     }
-    calibration = new Calibration(samples);
-    tracker = new Tracker(calibration);
-    home = Object.fromEntries(["ex", "ey", "d"].map((k) => [k, median(samples.map((s) => s.o[k]))]));
-    await test();
+    await collect(LAMPS[4], "Look here and slowly turn your head.", HEAD, 2, true);
+    refit();
+    home = Object.fromEntries(["ex", "ey", "d"].map((k) => [k, median(fitted.map((s) => s.o[k]))]));
+    const errors = new Map(), seen = [];
+    let todo = thorough ? CHECK : TEST;
+    for (let round = 0; todo.length; round++) {
+      for (const [i, spot] of todo.entries()) {
+        const miss = await measure(spot, round || i || !thorough ? "" : "Once more, to check.", seen);
+        if (miss !== null) errors.set(spot, miss);
+      }
+      const usual = median([...errors.values()]);
+      todo = thorough && round < 2 ? CHECK.filter((s) => errors.get(s) > Math.max(2, 1.4 * usual)) : [];
+      for (const [i, spot] of todo.entries()) { // the two grid spots nearest each miss, again
+        const near = [...GRID].sort((a, b) => Math.hypot(a[0] - spot[0], a[1] - spot[1]) - Math.hypot(b[0] - spot[0], b[1] - spot[1]));
+        for (const [j, g] of near.slice(0, 2).entries()) await collect(g, i || j ? "" : "A few more where I missed.", .5, .7);
+      }
+      if (todo.length) refit();
+    }
+    task = null;
+    if (thorough && seen.length) { // the checks were known spots too; the score above was measured before they were used
+      for (const [spot, obs] of seen) for (const o of obs) fitted.push({ o, target: toCm(at(spot)), group });
+      refit();
+    }
+    result(errors);
   } catch (e) {
     if (!(e instanceof Left)) throw e;
   }
 }
 
-/** Five new spots: how far off is it, really? */
-async function test() {
-  const results = [];
-  for (const spot of TEST) {
-    const seen = [];
-    await watch(spot, "", SETTLE + COLLECT, (o, t) => {
-      const g = tracker.next(o, t);
-      if (g) seen.push(g.point);
-    }, 0);
-    const used = seen.slice(-Math.max(1, Math.floor(seen.length * COLLECT / (SETTLE + COLLECT))));
-    if (!seen.length) continue;
-    const point = [0, 1].map((k) => mean(used.map((s) => s[k]))), goal = toCm(at(spot));
-    results.push({ spot, cm: Math.hypot(point[0] - goal[0], point[1] - goal[1]) });
-  }
-  task = null;
+/** One spot to test: how far off is it, really? Returns cm, or null without a reading. */
+async function measure(spot, label, seen) {
+  const points = [], obs = [], part = COLLECT / (SETTLE + COLLECT);
+  await watch(spot, label, SETTLE + COLLECT, (o, t) => {
+    const g = tracker.next(o, t);
+    if (g) points.push(g.point);
+    if (o.ear > .7 * calibration.ear) obs.push(o);
+  }, 0);
+  if (!points.length) return null;
+  const used = points.slice(-Math.max(1, Math.floor(points.length * part)));
+  if (obs.length) seen.push([spot, clean(obs.slice(-Math.ceil(obs.length * part)))]);
+  const point = [0, 1].map((k) => mean(used.map((s) => s[k]))), goal = toCm(at(spot));
+  return Math.hypot(point[0] - goal[0], point[1] - goal[1]);
+}
+
+/** One short sentence on how it went. */
+function result(errors) {
   const again = ["Calibrate again", calibrate], play = (label) => [label, () => blinkTo(playMoths)];
-  if (!results.length) return showCard("I lost your eyes.", "More light on your face will help.", [again]);
-  missed = mean(results.map((r) => r.cm));
+  if (!errors.size) return showCard("I lost your eyes.", "More light on your face will help.", [again]);
+  missed = mean([...errors.values()]);
   const middle = toCm([W / 2, H / 2]);
-  const guess = mean(results.map(({ spot }) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
-  const verdict = grade(missed, guess), title = `I miss by about ${missed.toFixed(1)} cm.`;
+  const guess = mean([...errors.keys()].map((spot) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
+  const verdict = grade(missed, guess), how = `I miss by about ${missed.toFixed(1)} cm.`;
   if (verdict === "useless") return showCard("I could not really follow your eyes.", "", [again, play("Play anyway")]);
-  if (verdict === "rough") return showCard(title, "More light on your face will help.", [play("Catch moths"), again]);
-  showCard(title, "Now catch some moths.", [play("Catch moths")]);
+  if (verdict === "rough") return showCard("That went roughly.", how, [again, play("Catch moths")]);
+  showCard(verdict === "good" ? "That went well." : "That went fine.", how, [play("Catch moths")]);
   const mine = calibration;
   setTimeout(() => { if (calibration === mine && view === "eye" && !task && !lids && !card.hidden) blinkTo(playMoths); }, 3500);
 }
@@ -574,14 +696,6 @@ function disc(pen, [x, y], r, color) {
   pen.arc(x, y, r, 0, 7);
   pen.fillStyle = color;
   pen.fill();
-}
-
-function circle([x, y], r, color, width, part = 1) {
-  c.beginPath();
-  c.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(part, 1));
-  c.strokeStyle = color;
-  c.lineWidth = width;
-  c.stroke();
 }
 
 function wrap(text, x, y, width, size) {
@@ -627,40 +741,56 @@ function drawEye(t) {
   eye.draw(c, W, H, { look: look.at, open: look.open, pupil: look.pupil, picture: video });
 }
 
-function drawDesk(t) {
-  c.clearRect(0, 0, W, H);
-  raws.forEach((p) => { disc(c, p, 5, NIGHT); disc(c, p, 3.5, "#cfd8d4"); });
-  if (picker.open) {
-    c.strokeStyle = GREEN;
-    c.lineWidth = 8;
-    c.strokeRect(0, 0, W, H);
+/** Above everything: the gaze dots and cursor on the desktop, and a line that fills under a button while it is held. */
+function drawCursor(t) {
+  top.clearRect(0, 0, W, H);
+  if (!tracker || task || lids) return;
+  const onDesk = view === "desk" && card.hidden, line = (x, y, w, color, width) => {
+    top.fillStyle = color;
+    top.fillRect(x, y - width, w, width);
+  };
+  if (onDesk) raws.forEach((p) => { disc(top, p, 5, NIGHT); disc(top, p, 3.5, "#cfd8d4"); });
+  if (onDesk && picker.open) {
+    top.strokeStyle = GREEN;
+    top.lineWidth = 8;
+    top.strokeRect(0, 0, W, H);
     if (picker.box) {
       const { x, y, w, h } = picker.box;
-      c.lineWidth = 6;
-      c.strokeRect(...zoomed([x, y]), w * picker.zoom, h * picker.zoom);
+      top.lineWidth = 6;
+      top.strokeRect(...zoomed([x, y]), w * picker.zoom, h * picker.zoom);
     }
   }
-  if (ring && t - ring.t < 1) {
-    circle(ring.p, 14 + 50 * (t - ring.t), NIGHT, 9);
-    circle(ring.p, 14 + 50 * (t - ring.t), ring.hit ? GREEN : "#cfd8d4", 5);
+  if (ring?.p && t - ring.t < .6) { // a blink click: a square that grows from where it landed
+    const r = 14 + 60 * (t - ring.t);
+    top.lineWidth = 5;
+    top.strokeStyle = ring.hit ? GREEN : "#cfd8d4";
+    top.strokeRect(ring.p[0] - r, ring.p[1] - r, 2 * r, 2 * r);
   }
-  const p = picker.open && picker.aim ? zoomed(picker.aim) : cursor;
+  if (ring?.box && t - ring.t < .4) { const { x, y, w, h } = ring.box; line(x, y + h, w, GREEN, 8); } // pressed
+  else if (aim) {
+    const { x, y, w, h } = aim;
+    line(x, y + h, w, NIGHT, 8);
+    line(x, y + h - 2, w, "#cfd8d4", 2);
+    line(x, y + h, w * hold.part, GREEN, 8);
+  }
+  const p = onDesk && picker.open && picker.aim ? zoomed(picker.aim) : onDesk ? cursor : null;
   if (!p) return;
-  if (clicks === "dwell" && tracker.dwell.part > .2) circle(p, 34, PALE, 6, tracker.dwell.part);
-  circle(p, 20, NIGHT, 11);
-  circle(p, 20, GREEN, 6);
-  disc(c, p, tracker.blink.closed ? 20 : 4, tracker.blink.closed ? GREEN : NIGHT);
+  disc(top, p, tracker.blink.closed ? 16 : 10, NIGHT);
+  disc(top, p, tracker.blink.closed ? 13 : 7, GREEN);
 }
+
+function drawDesk() { c.clearRect(0, 0, W, H); }
 
 function drawStage(t) {
   if (mode === "mouse") simulate(t);
-  if (sayUntil && t > sayUntil) say("");
-  if (task) return task.draw();
+  if (sayUntil && t > sayUntil) say(...(sayNext ?? [""]));
+  if (task) return task.draw(), top.clearRect(0, 0, W, H);
   if (view === "eye") drawEye(t);
   else if (view === "moths") game.draw(c, tracker.blink.closed);
   else if (view === "shelf") drawCollection(c, W, H, game.caught, still.matches ? 9 : (t - shelfAt) / 1.4);
-  else drawDesk(t);
+  else drawDesk();
   if (lids) drawLids(t);
+  drawCursor(t);
 }
 
 // ------------------------------------------------------------- front page
@@ -742,10 +872,13 @@ function frame() {
 $("#camera").onclick = useCamera;
 $("#mouse").onclick = useMouse;
 $("#leave").onclick = leave;
+for (const b of $("#menu").children) b.onclick = () => go(b.dataset.mode);
 $("#again").onclick = calibrate;
 $("#recenter").onclick = recenter;
 $("#clicks").onclick = () => {
   clicks = clicks === "blink" ? "dwell" : "blink";
+  picker.close();
+  showCloseUp();
   showHud();
   how();
 };
