@@ -1,7 +1,12 @@
 // Runs Google's MediaPipe Face Landmarker away from the page, so drawing stays smooth.
-// Its usage statistics cannot be sent: the site's security policy (_headers) allows no other address.
+// It would send usage statistics to Google. Nothing leaves here: requests to other sites get an empty answer,
+// and the security policy (_headers) blocks them as well.
 import { FaceLandmarker, FilesetResolver } from "./mediapipe/vision_bundle.js";
 import { EYES, observe } from "./gaze.js";
+
+const { fetch } = self;
+self.fetch = (what, options) => new URL(what.url ?? what, import.meta.url).origin === self.location.origin
+  ? fetch(what, options) : Promise.resolve(new Response("{}"));
 
 const at = (name) => new URL(`mediapipe/${name}`, import.meta.url).href;
 
