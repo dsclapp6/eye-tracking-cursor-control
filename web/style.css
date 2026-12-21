@@ -42,14 +42,16 @@ footer a:hover { color: var(--pale); }
 #card { outline: none; pointer-events: none; }
 #card button { pointer-events: auto; }
 #card h2 { font-size: clamp(40px, 5.4vw, 88px); }
-#say { position: absolute; left: 0; right: 0; top: 76px; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 8px 18px; color: var(--pale); font-weight: 600; text-align: center; pointer-events: none; }
+#say { position: absolute; left: 0; right: 0; top: 76px; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 8px 18px; background: var(--night); color: var(--pale); font: 400 clamp(24px, 2.6vw, 38px)/1.2 Gloock, Georgia, serif; text-align: center; text-wrap: balance; pointer-events: none; }
 #say:empty { display: none; }
+#stage:has(#card:not([hidden])) #say { top: 61cqh; } /* between the caught moths and the score */
 #hud { position: absolute; inset: 14px 14px auto; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; pointer-events: none; }
 #menu, #tools { display: flex; gap: 8px; margin-left: auto; }
 #menu { margin: 0 auto 0 0; }
 #hud button { min-height: 44px; padding: 6px 10px; font-size: 17px; pointer-events: auto; }
-#hud [aria-current], #hud [aria-pressed=true] { text-decoration: underline 4px var(--green); }
-#stage[data-scene=day] :is(#say, #hud button) { color: var(--night); }
+#hud [aria-current] { text-decoration: underline 4px var(--green); }
+#menu[hidden] + #tools #leave { background: var(--night); }
+#stage[data-scene=day]:not(.dark) #hud button { color: var(--night); }
 
 .scenery { position: absolute; width: 100%; height: 100%; }
 .sky { fill: var(--sky); } .moon { fill: var(--moon); } .far { fill: var(--far); } .mid { fill: var(--mid); } .near { fill: var(--near); }
@@ -82,10 +84,11 @@ footer a:hover { color: var(--pale); }
   h1 { font-size: min(17vw, 8.4vh); word-spacing: 100vw; }
   .page h1 { font-size: 46px; word-spacing: normal; }
   .words .buttons, #card .buttons { width: 100%; }
-  .words .buttons button, #card .buttons button { flex: 1 1 auto; padding: 10px 14px; }
+  .words .buttons button, #card .buttons button { flex: 1 1 auto; padding: 10px; }
   #hud, #menu, #tools { inset: 10px 10px auto; gap: 6px; }
   #hud button { padding: 6px 9px; font-size: 15px; }
-  #say { top: 122px; font-size: 17px; }
+  #say { top: 122px; }
+  #stage:has(#card:not([hidden])) #say { top: 58cqh; }
   .window { top: 176px; height: calc(74cqh - 196px); }
   .dock { gap: 5cqw; }
   .dock button { width: 96px; }

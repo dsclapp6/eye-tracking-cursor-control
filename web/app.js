@@ -96,11 +96,11 @@ function say(text, seconds = 3, then = null) {
   sayNext = then;
 }
 
-/** The first time there are buttons to press, say how. then: [text, seconds] to say next. */
-function hint(then = null) {
-  if (hinted) return then && say(...then);
+/** The first time there are buttons to press, say how. */
+function hint() {
+  if (hinted) return;
   hinted = true;
-  say(mode === "mouse" ? "Click a button, or rest on it for one second." : "Look at a button for one second to press it.", 4, then);
+  say(mode === "mouse" ? "Click a button, or rest on it for one second." : "Look at a button for one second to press it.", 4);
 }
 
 /** Show words and buttons over the picture. buttons: [label, action]; the first is the main one. */
@@ -138,7 +138,7 @@ function showHud() {
   set("#clicks", free && view === "desk");
   set("#recenter", eyes && card.hidden);
   set("#again", eyes);
-  $("#clicks").setAttribute("aria-pressed", clicks === "blink");
+  $("#clicks").textContent = clicks === "blink" ? "Click by looking" : "Click by blinking";
   const here = view === "moths" ? "moths" : view !== "desk" ? "" : $("#piano").hidden ? ($("#scenes").hidden ? "desk" : "scenes") : "piano";
   for (const b of $("#menu").children) b.toggleAttribute("aria-current", b.dataset.mode === here);
   stage.className = `${mode} ${task || view !== "desk" ? "dark" : ""}`;
@@ -220,7 +220,7 @@ function playMoths() {
   const beam = Math.min(Math.max(2 * missed, 2.5) * cm, .3 * Math.min(W, H));
   game = new Moths(W, H, beam, clip(cm, 26, 46));
   tracker.restart();
-  hint(["Hold your light on a moth.", 4]);
+  say("Hold your light on a moth.", 4, ["Leave the owl alone.", 4]);
   showHud();
 }
 
@@ -242,6 +242,7 @@ function gameOver() {
   showCard(n === 0 ? "They all got away." : n === 1 ? "1 moth" : `${n} moths`,
     mode === "camera" ? `Caught by eye, give or take ${missed.toFixed(1)} cm.` : "Now try it with your eyes.",
     mode === "camera" ? [again, other] : [["Use my eyes", useCamera], again, other]);
+  hint();
 }
 
 // ------------------------------------------------- one measurement of the eyes
@@ -476,7 +477,7 @@ function leave() {
 
 /** Before calibrating: is there a face, enough light, a sensible distance? Meanwhile the big eye copies the visitor's. */
 function setUp() {
-  showCard("Getting ready.", "", [["Start", () => begin(true)], ["Quick", () => begin(false)]]);
+  showCard("Getting ready.", "", [["Start, 2 minutes", () => begin(true)], ["Quick, 30 seconds", () => begin(false)]]);
   const [start, quick] = card.querySelectorAll("button"), began = now();
   const small = sheet(32, 24).getContext("2d", { willReadFrequently: true });
   start.disabled = true;
@@ -492,7 +493,7 @@ function setUp() {
     if (d >= 85) setCard("Come closer.", "I see your eyes best at arm's length.");
     else if (d <= 22) setCard("Move back a little.", "I see your eyes best at arm's length.");
     else if (light) setCard(light, "I need to see your eyes clearly.");
-    else setCard("Follow the dot with your eyes.", matchMedia("(pointer: coarse)").matches ? "Prop up your phone and keep your head still." : "Keep your head still.");
+    else setCard("Watch the small eye.", matchMedia("(pointer: coarse)").matches ? "Prop up your phone, then follow it with your eyes only." : "Follow it with your eyes and keep your head still.");
   };
   look();
 }
@@ -567,10 +568,17 @@ function watch(spot, label, seconds, take, settle) {
         c.arc(...lamp, 3, 0, 7);
         c.fillStyle = PALE;
         c.fill();
+        if (this.progress) {
+          c.fillStyle = "#35403c";
+          c.fillRect(0, H - 3, W, 3);
+          c.fillStyle = "#85938e";
+          c.fillRect(0, H - 3, W * this.progress(moving ? p : 0), 3);
+        }
         if (!label) return;
         c.fillStyle = PALE;
         c.textAlign = "center";
-        wrap(label, W / 2, goal[1] + lampSize() + 64, Math.min(W * .86, 760), W < 600 ? 30 : 44);
+        const y = goal[1] > H * .65 ? goal[1] - lampSize() - 90 : goal[1] + lampSize() + 64;
+        wrap(label, W / 2, y, Math.min(W * .86, 760), W < 600 ? 30 : 44);
       },
     };
     showHud();
@@ -587,10 +595,18 @@ async function calibrate() {
   say("");
   measureStage();
   calibratedSize = [W, H];
+  const total = (thorough ? 2 * GRID.length + CHECK.length : ORDER.length + TEST.length) + 1;
+  let finished = 0, shown = 0;
+  // Both collect and measure start a watch task before their first await.
+  const track = (pending) => {
+    const from = shown, to = Math.min(finished++, total - 1) / total;
+    task.progress = (p) => shown = mix(from, to, p);
+    return pending;
+  };
   let group = 0;
   const collect = async (spot, label, seconds, settle, head = false) => {
     const got = [], g = group++;
-    await watch(spot, label, seconds, (o) => got.push(o), settle);
+    await track(watch(spot, label, seconds, (o) => got.push(o), settle));
     const usual = median(got.map((o) => o.ear)), open = got.filter((o) => o.ear > .7 * usual); // without blinks
     for (const o of head ? open : clean(open)) fitted.push({ o, target: toCm(at(spot)), group: g });
   };
@@ -598,7 +614,7 @@ async function calibrate() {
     await comeOut();
     const spots = thorough ? [...shuffle(GRID), ...shuffle(GRID)] : ORDER.map((i) => LAMPS[i]);
     for (const [i, spot] of spots.entries()) {
-      await collect(spot, i ? "" : "Follow the dot with your eyes.", thorough ? .5 : COLLECT, i ? (thorough ? .7 : SETTLE) : 2);
+      await collect(spot, i ? "" : "Watch the small eye.", thorough ? .5 : COLLECT, i ? (thorough ? .7 : SETTLE) : 2);
     }
     await collect(LAMPS[4], "Look here and slowly turn your head.", HEAD, 2, true);
     refit();
@@ -607,7 +623,7 @@ async function calibrate() {
     let todo = thorough ? CHECK : TEST;
     for (let round = 0; todo.length; round++) {
       for (const [i, spot] of todo.entries()) {
-        const miss = await measure(spot, round || i || !thorough ? "" : "Once more, to check.", seen);
+        const miss = await track(measure(spot, round || i || !thorough ? "" : "Once more, to check.", seen));
         if (miss !== null) errors.set(spot, miss);
       }
       const usual = median([...errors.values()]);
