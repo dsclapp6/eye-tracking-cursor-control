@@ -1,18 +1,19 @@
 Eye Cursor, the code of this site: MIT License, Copyright (c) 2026 Darioush Clapp. Source: https://github.com/dsclapp6/eye-tracking-cursor-control
 
-=== Gloock (gloock.woff2, reduced to the characters used here) ===
+=== Webcam photos, which the drawings in clips/ and steps/ are made from ===
 
-Copyright 2022 The Gloock Project Authors (https://github.com/duartp/gloock)
+"Database of Webcam Photos Recorded in Videoconference-like Settings" by Inka Schmitz, Lara Sloan and Wolfgang Einhäuser.
+Source: https://doi.org/10.5281/zenodo.6045494
+License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: only line drawings and points worked out from the photos are here. No photo is, because the people in them only agreed to research use.
 
-This Font Software is licensed under the SIL Open Font License, Version 1.1, copied below under Familjen Grotesk.
+=== Schibsted Grotesk (font.woff2, reduced to the characters used here) ===
 
-=== Familjen Grotesk (familjen.woff2, reduced to the characters used here) ===
-
-Copyright 2021 The Familjen Grotesk Project Authors (https://github.com/Familjen-Sthlm/Familjen-Grotesk)
+Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
+https://openfontlicense.org
 
 
 -----------------------------------------------------------

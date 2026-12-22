@@ -1,6 +1,6 @@
 # Full results
 
-Every test behind the numbers in the [README](../README.md). **Nobody has been measured using the app live yet**: these are real photos and simulated people. One person has tried the website and found it not good enough; the [build log](../BUILD_LOG.md) says what changed.
+Every test behind the numbers in the [README](../README.md). **Nobody has been measured using the app live yet**: these are real photos and simulated people.
 
 ## Finding the gaze point, on real photos
 
@@ -77,9 +77,29 @@ Read these with care:
 - Four people with glasses are too few to speak for glasses in general, and their photos hold almost no strong reflections. The reflection check found 97% of bright patches I added to the numbers, and went off on fewer than 1 in 200 untouched photos. Whether it catches real glare is unknown.
 - "Learning from every third look" knows exactly where the person looked. A press on the wrong button teaches the wrong place.
 
+## The demo's photos
+
+The website's demo uses a second public collection: eight people, each looking at 21 dots from five head positions. For each dot, the calibration used that person's other 100 photos. The screens' sizes are not given, so the miss is a share of the screen's width; on a 32 cm wide screen, 1% is 0.3 cm. The dots are assumed to be evenly spaced.
+
+| Person | Typical miss | The nearest dot was the right one | The right button | In the demo |
+|---|---|---|---|---|
+| 1 | 5.3% | 86% | 63 of 70 | Yes |
+| 2 | 6.5% | 69% | 64 of 70 | Yes, with a moving head |
+| 3 | 5.2% | 90% | 68 of 70 | |
+| 4, glasses | 4.7% | 90% | 63 of 70 | Yes |
+| 5 | 4.3% | 93% | 66 of 70 | |
+| 6 | 4.7% | 81% | 58 of 70 | Yes |
+| 7 | 7.5% | 66% | 62 of 70 | |
+| 8 | 5.1% | 88% | 65 of 70 | |
+| **Average** | **5.4% (1.7 cm)** | **83%** | **509 of 560 (91%)** | |
+
+This is easier than the photos above: they were all taken in one session, with more of them for the calibration. In the demo the misses are for the 21 looks shown, so they differ a little from this table.
+
+"The right button" puts the board's six buttons over the whole screen, three by two, and asks whether the answer lands on the same one as the dot. The middle row of dots lies on the edge between buttons, so its 35 looks per person are left out. In the four clips it is 53 of 56, which is better than these people do over all their photos. Each answer comes from one photo; the live version averages many, and the person can see the cursor and correct it.
+
 ## Pressing buttons on the website
 
-**Simulated people only**: eight of each kind, 16 presses each, on the piano. Their errors are as large as on the real photos. How much a lap sways and how badly glasses hurt are my guesses. Each row adds one change to the row above it, except "judge by all buttons", which replaces "nearest button" and was dropped.
+**Simulated people only**: eight of each kind, 16 presses each. The rows up to "learning from presses" used the five wide piano keys the page had then. Their errors are as large as on the real photos. How much a lap sways and how badly glasses hurt are my guesses. Each row adds one change to the row above it, except "judge by all buttons", which replaces "nearest button" and was dropped.
 
 | Wrong button pressed | At a desk | On a lap | Glasses | Lap and glasses |
 |---|---|---|---|---|
@@ -88,21 +108,29 @@ Read these with care:
 | New calibration | 31% | 20% | 52% | 48% |
 | Bigger buttons, nearest one counts | 1% | 1% | 14% | 5% |
 | Judge by all buttons (dropped) | 0% | 0% | 0% | 0% |
-| **Learning from presses (used)** | **1%** | **1%** | **10%** | **8%** |
+| Learning from presses (used) | 1% | 1% | 10% | 8% |
+| **Board of 6 buttons (used)** | **0%** | **0%** | **7%** | **3%** |
+| Board of 8 buttons (used for letters) | 1% | 0% | 16% | 7% |
+| Board of 12 buttons (dropped) | 8% | 2% | 20% | 15% |
 
 | Right button within 8 s | At a desk | On a lap | Glasses | Lap and glasses |
 |---|---|---|---|---|
 | Before, with the close-up | 90% | 95% | 78% | 82% |
 | Judge by all buttons (dropped) | 78% | 78% | 66% | 59% |
-| **Now** | **99%** | **99%** | **89%** | **92%** |
+| Learning from presses | 99% | 99% | 89% | 92% |
+| **Board of 6 buttons (used)** | **100%** | **100%** | **93%** | **97%** |
+| Board of 8 buttons (used for letters) | 99% | 100% | 84% | 92% |
+| Board of 12 buttons (dropped) | 91% | 98% | 79% | 84% |
 
-The big buttons do nearly all the work. The new calibration and learning from presses make no clear difference here: the simulated people have no eye pictures worth learning from, and with 128 presses per cell a few points are noise. Both stay because of the real photos above. Judging by all buttons never pressed a wrong one, but refused to press up to 41% of the time. A right press now takes 1.9 to 2.3 seconds; it took 2.6 to 3.0.
+The big buttons do nearly all the work. The new calibration and learning from presses make no clear difference here: the simulated people have no eye pictures worth learning from, and with 128 presses per cell a few points are noise. Both stay because of the real photos above. Judging by all buttons never pressed a wrong one, but refused to press up to 41% of the time. A right press on the board of six takes 1.7 to 2.1 seconds; before all this it took 2.6 to 3.0.
 
 The page also ignores the eyes for a moment while the screen jolts. That made no clear difference either.
 
-To repeat both (Node.js, and for the photos SciPy and the dataset as above):
+To repeat these (Node.js, and for the first one SciPy and the dataset as above):
 
 ```bash
 .venv/bin/python -m benchmarks.web_faces path/to/MPIIFaceGaze
 .venv/bin/python -m benchmarks.web_select 8 16
+.venv/bin/python demo/get_photos.py
+.venv/bin/python -m demo.make_clips --numbers
 ```

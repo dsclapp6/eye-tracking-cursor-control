@@ -9,3 +9,6 @@ models/
 calibration*.npz
 heatmaps/
 *.mov
+
+# downloaded by demo/get_photos.py
+datasets/

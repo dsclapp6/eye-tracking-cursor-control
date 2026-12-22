@@ -4,9 +4,9 @@
 
 before: the page as it was until December 2026 (from git): 50 dots, eight piano keys, and a close-up that opened by
         itself when two buttons were close.
-after:  the page now: 50 dots with some leaning about, five wide keys, nothing on the screen ever moves, and each
-        press teaches the calibration a little.
-The rows in between change one thing at a time. The page's own gaze.js and pointer.js do the tracking.
+after:  50 dots with some leaning about, five wide keys, nothing on the screen ever moves, and each press teaches the
+        calibration a little. The rows in between change one thing at a time.
+6, 8 and 12 buttons: the same, on a board like the page's. It has six buttons, and eight for choosing letters. The page's own gaze.js and pointer.js do the tracking.
 Everything here is simulated: the people, their eyes, their laps and their glasses, at sizes that are guesses.
 """
 import json
@@ -26,10 +26,13 @@ from tests.simulator import DISPLAY, make
 LAMPS = [(x, y) for y in (.08, .5, .92) for x in (.06, .5, .94)]
 GRID = [(x, y) for y in (.06, .28, .5, .72, .94) for x in (.04, .27, .5, .73, .96)]
 LEAN = {25: (0, 0, 6), 31: (0, 0, -6), 38: (0, 4, 0), 44: (0, 0, 0)}  # before these dots: in, back, tilted, as you like
-# the piano, before: the menu, a close button and eight keys. After: a menu button and five keys
+# the piano the page used to have. Before: the menu, a close button and eight keys. After: a menu button and five keys
 OLD_BOXES = ([(14 + 92 * i, 14, 84, 44) for i in range(4)] + [(1270, 150, 80, 44)]
              + [(226 + 134 * i, 230, 126, 420) for i in range(8)])
 NEW_BOXES = [(0, 0, 330, 150)] + [(302.4 * i, 330, 302.4, 652) for i in range(5)]
+# the board of buttons, in a browser window that fills the screen
+board = lambda columns, rows: [(16 + 1488 / columns * i, 290 + 684 / rows * j, 1488 / columns - 8, 684 / rows - 8)
+                               for j in range(rows) for i in range(columns)]
 OLD_PAGE = "bb2abed"
 CONDITIONS = {"at a desk": {}, "on a lap": dict(lap=1), "glasses": dict(glasses=1), "lap and glasses": dict(lap=1, glasses=1)}
 # page, buttons, how a press is chosen, whether it teaches, whether they leaned about while calibrating
@@ -38,7 +41,8 @@ VARIANTS = {"before": ("old", OLD_BOXES, "closeup", 0, False),
             "+ new calibration": ("new", OLD_BOXES, "nearest", 0, True),
             "+ bigger buttons": ("new", NEW_BOXES, "nearest", 0, True),
             "+ score, not nearest": ("new", NEW_BOXES, "score", 0, True),
-            "+ learns from presses": ("new", NEW_BOXES, "nearest", .3, True)}
+            "+ learns from presses": ("new", NEW_BOXES, "nearest", .3, True),
+            **{f"{c * r} buttons": ("new", board(c, r), "nearest", .3, True) for c, r in ((3, 2), (4, 2), (4, 3))}}
 TIMEOUT = 8
 
 SCRIPT = """
@@ -71,7 +75,7 @@ const scored = (p) => {
 };
 const answer = {
   start(m) { [photo, phase, how, teach] = [m.photo, m.phase, m.how, m.teach]; boxes = m.boxes.map(([x, y, w, h], i) => ({ x, y, w, h, el: { i } })); },
-  collect({ rows, spot, head }) { // as in app.js: without blinks, and without outliers unless the head turns
+  collect({ rows, spot, head }) { // as in live.js: without blinks, and without outliers unless the head turns
     const got = rows.map(obs), usual = median(got.map((o) => o.ear)), open = got.filter((o) => o.ear > .7 * usual);
     dots.push({ obs: head ? open : clean(open), target: toCm(spot), weight: head ? 5 : 1 });
     t += rows.length / 30;
@@ -198,7 +202,7 @@ def one(job):
 
 
 def main(people=6, presses=25):
-    print("SIMULATED people only, with errors as large as on real photos. Each tries to press buttons on the piano.\n")
+    print("SIMULATED people only, with errors as large as on real photos. Each tries to press buttons.\n")
     print(f"{'':40}{'right':>7}{'wrong':>7}{'none':>7}{'seconds':>9}{'miss, cm':>10}")
     jobs = [(c, v, s, presses) for c in CONDITIONS for v in VARIANTS for s in range(people)]
     with Pool(3) as pool:

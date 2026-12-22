@@ -1,30 +1,37 @@
 # Eye Tracking Cursor Control
 
-Move and click the Mac cursor with your eyes, using only the built-in webcam.
+Works out where on the screen you are looking, from an ordinary webcam. There are two versions: a website with big buttons that speak, and a Mac app that moves and clicks the real cursor.
 
-[![A looping preview: scattered purple dots show the raw gaze, the cursor holds still among them, and a long blink opens a close-up of the button being looked at](demo/demo.webp)](demo/demo.mp4)
+**[Try it: eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com)**
 
-Each purple dot is where the program thinks the eyes point in one video frame. They scatter, because a webcam can only tell roughly where you are looking. The cursor holds still among them. A long blink opens a 6x close-up, and a second one clicks the button. Select the clip to see all of it.
+![The website's demo. A board of six big buttons, with a ring where a person looked and a blue dot where Eye Cursor says they looked. Beside it, a line drawing of the person's face](docs/website.jpg)
 
-The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did. **Nobody has been measured using the app live yet.** One person has tried the website, wearing glasses, with the laptop on their lap. It did not work well enough for them, and it has been reworked since.
+The person was asked to look at dots, one at a time. The ring marks the dot, and the blue spot is this project's answer. The button it lands on is filled in. The face is drawn from webcam photos of a real person, who agreed only to research use, so the photos aren't shown.
 
-**Try it in your browser: [eyecursor.darioushclapp.com](https://eyecursor.darioushclapp.com).** Look at a button for one second to press it, catch moths, or play a piano with your eyes.
+It misses by a few centimeters, so it needs big buttons or a close-up. **Nobody has measured either version live yet.**
 
 ## How it works
-
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/steps-phone-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/steps-phone-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/steps-dark.svg">
-  <img alt="Four steps. 1: a drawn eye, with the iris shifted from the middle. 2: a screen with nine dots to look at. 3: purple gaze dots scattered around two spots, with a steady orange cursor at each. 4: a small button and the same button six times bigger; the circle of likely error swamps the first and mostly fits the second." src="docs/steps-light.svg" width="100%">
-</picture>
 
 1. **Measure the eyes.** A pretrained model finds points on the face. From those the program works out how far each iris (the colored ring) sits from the middle of the eye, and where the head is and which way it faces.
 2. **Calibrate.** You look at nine dots. The program starts from the geometry of an eyeball and lets your dots correct it, so a few are enough and small head movements are handled.
 3. **Hold still.** Eyes rest, then jump. While they rest, the cursor averages and holds still. When several frames agree on a new place, it jumps there.
-4. **Zoom, then click.** In the close-up the error (dashed) stays the same size while the buttons grow, and the aim is pulled onto the nearest one. If your button is just outside, look at that edge and the view slides over. One stray blink only opens a close-up, which closes by itself.
+4. **Click.** The website has big buttons: look at one for a second. The app works with buttons of any size, so it opens a close-up first.
 
-## Try it
+| Find the face | Measure each eye | Learn from known dots |
+|---|---|---|
+| ![Points in the shape of a face](web/steps/face.jpg) | ![A drawn face with a box around each eye, and each eye as 84 squares](web/steps/eyes.jpg) | ![Gray first guesses joined to blue corrected answers near the dots](web/steps/learn.jpg) |
+
+These pictures show the website's version of the first two steps. The points come from one of the demo's photos, and the squares from a shaded drawing. On the right, gray is the first guess and blue the answer after calibration.
+
+## The Mac app
+
+[![A looping preview: scattered purple dots show the raw gaze, the cursor holds still among them, and a long blink opens a close-up of the button being looked at](demo/demo.webp)](demo/demo.mp4)
+
+Each purple dot is where the program thinks the eyes point in one video frame. The cursor holds still among them. A long blink opens a 6x close-up, and a second one clicks the button. Select the clip to see all of it.
+
+The app in this clip is real, but the person is **simulated**. A green ring means the click landed inside the button. All three do here; across six simulated people, 18 of 20 did.
+
+In the close-up the error stays the same size while the buttons grow, and the aim is pulled onto the nearest one. If your button is just outside, look at that edge and the view slides over. One stray blink only opens a close-up, which closes by itself.
 
 You need a Mac with Python 3.13 and a webcam at the top center of the main screen.
 
@@ -78,15 +85,15 @@ macOS will ask for permissions on behalf of Terminal. They are in System Setting
 
 | Test | Result |
 |---|---|
-| Finding the gaze point, on real webcam photos of 15 people | Typical miss 4.5 cm (4.3°) |
+| The app finding the gaze point, on real webcam photos of 15 people | Typical miss 4.5 cm (4.3°) |
 | The best standard method on the same photos | Typical miss 6.1 cm |
+| The website, on photos of 13 of those people, after 50 dots | Typical miss 2.4 cm |
 | Clicking buttons 1 to 3 cm wide, simulated people with errors that large | 84% hit, 5.1 seconds each |
 | The same people without the close-up | 7% hit |
 | A live person using the app | Not measured yet. Key 5 in the app does it |
-| One person using the website, with glasses and a laptop on their lap | Not good enough. Reworked since, not tried again yet |
 | Real clicks in real apps | Not tested yet. Needs permissions only the Mac's owner can give |
 
-Both photo results use nine calibration photos. Simulated people are a stand-in, so use those two rows to compare methods, not to predict how well it will work for you. The [full results](docs/results.md) have every method, the steadying tests and how to run them yourself.
+The first two results use nine calibration photos. Simulated people are a stand-in, so use their rows to compare methods, not to predict how well it will work for you. The [full results](docs/results.md) have every method, the steadying tests and how to run them yourself.
 
 - Expect the raw gaze to be off by a few centimeters on the screen, and more up and down than sideways.
 - Glare on glasses, dim light, or a window behind you all make it worse.
@@ -96,15 +103,16 @@ Both photo results use nine calibration photos. Simulated people are a stand-in,
 
 ## The website
 
-[`web/`](web/) holds the browser version: plain files, with no build step. It measures the eyes, holds still and finds blinks by the same rules as the app, rewritten in JavaScript. The rest is different:
+[`web/`](web/) holds the browser version: plain files, with no build step. It holds still and finds blinks by the same rules as the app, rewritten in JavaScript. The rest is different:
 
-- **No close-up.** Buttons are huge instead. Look at one for a second and a frame around it fills. Blinking to click is an option, and the mouse and touch always work.
+- **A board of big buttons** that say a phrase, or spell one letter by letter. Look at a button for a second and it fills with color and is pressed. Blinking to press is an option, and the mouse and touch always work. It can only press its own buttons.
+- **Six buttons at a time,** and eight for choosing letters. In a test with simulated people, twelve buttons gave 2% to 20% wrong presses and six gave 0% to 7%.
 - **Each eye is judged on its own,** from its shape and a tiny picture of it. When a reflection hides one, the other takes over.
 - **It keeps learning.** Calibration takes two minutes, or 30 seconds. After that every press teaches it a little, and your browser keeps what it learned, as numbers only.
 - **It says what is wrong,** such as a reflection, too little light or a shaking screen, but only when it is.
 - **Test** shows, in one minute, how far it misses for you, whether that grows, and how each eye does. The numbers stay on your screen.
 
-On real photos its typical miss after 50 looks fell from 3.2 to 2.4 cm, and from 3.3 to 2.6 for the four people with glasses.
+On real photos its typical miss after 50 looks is 2.4 cm, and 2.6 for the four people with glasses.
 
 ```bash
 python3 -m http.server 8000 --directory web
@@ -112,6 +120,25 @@ python3 -m http.server 8000 --directory web
 ```
 
 The first command serves the site at `localhost:8000`, without the live site's security headers. MediaPipe's usage statistics are stopped either way. The second needs Node.js and checks the JavaScript against the Python.
+
+### The demo clips
+
+The clips come from a public collection of webcam photos, in which eight people looked at known dots. The people in them agreed to use in research, so the page shows none of the photos, only line drawings of the points found on each face, one a second. The answers were worked out in advance by the page's own `gaze.js`. For each dot, the calibration used that person's other photos and none of that dot.
+
+I picked four people who show different things: a plain case, glasses, daylight, and a moving head. They are not the four best. Across all eight people the typical miss was 5.4% of the screen's width, from 4.3% to 7.5%, and the clips' people are at 5.3%, 4.7%, 4.7% and 6.5%. The collection doesn't give the size of the screens or the exact places of the dots. I assumed a screen 32 cm wide and evenly spaced dots, so the centimeters shown are approximate.
+
+**Dots** shows each answer beside the dot. **Buttons** puts the same answers on the board's six buttons: over all eight people, 509 of 560 looks (91%) landed on the right one. In the clips it is 53 of 56.
+
+To make them again (needs [FFmpeg](https://ffmpeg.org) and Node.js; the photos are 1.2 GB):
+
+```bash
+.venv/bin/python demo/get_photos.py
+.venv/bin/python -m demo.make_clips
+```
+
+The fourth picture under "How it's built" is a screenshot of the board, so the script does not make it.
+
+The short recording of the camera version is the real page with a simulated person in front of it, made by [`demo/record_live.mjs`](demo/record_live.mjs). Its made-up eyes are easier to follow than real ones: it missed by about 1 cm.
 
 ## The story
 
@@ -121,8 +148,10 @@ Looking one centimeter further along the screen moves your iris by about 0.2 mil
 
 **Built here:** the gaze geometry, calibration, steadying, blink detection, close-up, pull onto buttons, safety rules, heatmap, macOS windows and keys, and the simulated person.
 
-**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the fonts [Gloock](https://github.com/duartp/gloock) and [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
+**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the font [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
 
-**Data:** accuracy was measured on [MPIIFaceGaze](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) by Zhang, Sugano, Fritz and Bulling (CVPRW 2017, CC BY-NC-SA 4.0). None of it is in this repo. The self-check downloads NASA's public-domain portrait of astronaut Eileen Collins. The demo page and the figures were made here; [`docs/figures.py`](docs/figures.py) draws the figures.
+**Photos on the website and above:** [Database of Webcam Photos Recorded in Videoconference-like Settings](https://doi.org/10.5281/zenodo.6045494) by Inka Schmitz, Lara Sloan and Wolfgang Einhäuser ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), turned into line drawings. The photos themselves are not in this repo.
+
+**Data:** accuracy was measured on [MPIIFaceGaze](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) by Zhang, Sugano, Fritz and Bulling (CVPRW 2017, CC BY-NC-SA 4.0). None of it is in this repo. The self-check downloads NASA's public-domain portrait of astronaut Eileen Collins. The app's sample page and the chart in the build log were made here.
 
 Released under the [MIT License](LICENSE).

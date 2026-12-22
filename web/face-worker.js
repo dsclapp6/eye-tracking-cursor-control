@@ -8,6 +8,11 @@ const { fetch } = self;
 self.fetch = (what, options) => new URL(what.url ?? what, import.meta.url).origin === self.location.origin
   ? fetch(what, options) : Promise.resolve(new Response("{}"));
 
+// MediaPipe looks at each picture through this canvas. When the graphics chip drops it, which a busy computer can do,
+// every later answer is "no face", without an error. The page then starts a new worker.
+const canvas = self.OffscreenCanvas && new OffscreenCanvas(1, 1);
+canvas?.addEventListener("webglcontextlost", () => postMessage({ lost: true }));
+
 const at = (name) => new URL(`mediapipe/${name}`, import.meta.url).href;
 
 async function load() {
@@ -16,7 +21,7 @@ async function load() {
   return FaceLandmarker.createFromOptions(
     { wasmLoaderPath: at("vision_wasm_module_internal.js"), wasmBinaryPath: at("vision_wasm_module_internal.wasm") },
     { baseOptions: { modelAssetBuffer: new Uint8Array(await model.arrayBuffer()), delegate: "CPU" },
-      runningMode: "VIDEO", outputFacialTransformationMatrixes: true });
+      canvas, runningMode: "VIDEO", outputFacialTransformationMatrixes: true });
 }
 const ready = load();
 ready.then(() => postMessage({ ready: true }), (e) => postMessage({ error: String(e?.message ?? e) }));

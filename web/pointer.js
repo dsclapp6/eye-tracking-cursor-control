@@ -1,4 +1,4 @@
-// Turn jittery gaze points into a steady pointer, deliberate blinks, dwells and presses.
+// Turn jittery gaze points into a steady pointer, deliberate blinks and presses.
 // The steadying and the blinks follow eye_cursor/tracking.py; tests/web_parity.py compares them.
 import { median, median2 } from "./gaze.js";
 
@@ -64,19 +64,6 @@ export class Blink {
   }
 }
 
-/** True once when the gaze stays inside a circle for a second; leaving the circle re-arms it. */
-export class Dwell {
-  constructor(radius) { this.radius = radius; this.reset(); }
-  reset() { [this.center, this.start, this.fired] = [null, 0, false]; }
-
-  next(p, t) {
-    if (!this.center || far(p, this.center) > this.radius) [this.center, this.start, this.fired] = [p, t, false];
-    this.part = this.fired ? 0 : Math.min(t - this.start, 1); // for drawing the progress ring
-    if (this.fired || t - this.start < 1) return false;
-    return (this.fired = true);
-  }
-}
-
 export const JOLT = 8; // cm/s: faster than a head sways, so the laptop was bumped
 
 /** Calibration, steadying and click detection, with one rule for blinks and for a lost face. */
@@ -85,7 +72,6 @@ export class Tracker {
     this.calibration = calibration;
     this.steady = new Fixation(calibration.noise);
     this.blink = new Blink(calibration.ear);
-    this.dwell = new Dwell(Math.max(1.6, 3 * calibration.noise));
     [this.at, this.calm] = [null, 0];
     this.reset();
   }
@@ -94,11 +80,10 @@ export class Tracker {
 
   restart() {
     this.steady.reset();
-    this.dwell.reset();
     [this.history, this.anchor, this.reopened] = [[], null, -Infinity];
   }
 
-  /** Eye measurements or null -> { raw, point, blink, dwell, cancel }, or null without a trustworthy gaze. */
+  /** Eye measurements or null -> { raw, point, blink, cancel }, or null without a trustworthy gaze. */
   next(o, t) {
     if (!o) return this.reset(), null;
     const moved = this.at && far([o.ex, o.ey], this.at) / Math.max(t - this.at[2], .01);
@@ -115,7 +100,7 @@ export class Tracker {
       this.restart();
       this.reopened = t;
       if (anchor && shut >= .3) { // click where they looked before blinking
-        return { raw: anchor, point: anchor, blink: shut <= 1, dwell: false, cancel: shut > 1 };
+        return { raw: anchor, point: anchor, blink: shut <= 1, cancel: shut > 1 };
       }
     }
     if (t - this.reopened < .15) return null; // half-shut lids drag the iris estimate down
@@ -123,7 +108,7 @@ export class Tracker {
     if (!raw) return null;
     const point = this.steady.next(raw, t);
     this.history = [...this.history, [t, point]].slice(-30);
-    return { raw, point, blink: false, dwell: this.dwell.next(point, t), cancel: false };
+    return { raw, point, blink: false, cancel: false };
   }
 }
 

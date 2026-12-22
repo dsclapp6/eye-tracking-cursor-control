@@ -49,9 +49,8 @@ console.log(JSON.stringify(jobs.map(({ old, train, test, every }) => {
 """
 
 
-def measure(path):
-    """The landmarks the page uses, the head pose and both eyes cut out as in gaze.js, or None without a face."""
-    frame = cv2.imread(str(path))
+def look(frame):
+    """All 478 landmarks, the head pose, the picture's size and both eyes cut out as in gaze.js, or None without a face."""
     h, w = frame.shape[:2]
     found = real_faces.net.detect(real_faces.mp.Image(real_faces.mp.ImageFormat.SRGB, cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)))
     if not found.face_landmarks:
@@ -62,7 +61,13 @@ def measure(path):
         c, s = 36 * np.array([dx, dy]) / (dx * dx + dy * dy)
         eyes.append(cv2.warpAffine(gray, np.array([[c, s, 24 - c * x - s * y], [-s, c, 14 + s * x - c * y]]), (48, 28),
                                    flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE))
-    return p[POINTS], found.facial_transformation_matrixes[0], np.array([w, h]), np.array(eyes)
+    return p, found.facial_transformation_matrixes[0], np.array([w, h]), np.array(eyes)
+
+
+def measure(path):
+    """The same for a file, with only the landmarks the page uses."""
+    seen = look(cv2.imread(str(path)))
+    return seen and (seen[0][POINTS], *seen[1:])
 
 
 def load(folder):

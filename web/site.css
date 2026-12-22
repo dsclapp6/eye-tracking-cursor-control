@@ -1,0 +1,83 @@
+/* Eye Cursor: only what the shared style.css doesn't cover. */
+:root { --accent: #1f5fae; --stage: var(--shade); --seen: #1f5fae; --true: #17191a; }
+
+/* the demo: the screen, and small beside it the face that looked at it */
+.picks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem var(--gap); margin-bottom: 1rem; }
+.pair { display: grid; grid-template-columns: minmax(0, calc((100vh - 22rem) * 16 / 9)) minmax(13rem, 1fr); gap: var(--gap); padding: 1rem; align-items: center; }
+.pair figure { margin: 0; display: grid; gap: .5rem; min-width: 0; }
+.pair .face { max-width: 15rem; margin-inline: auto; }
+.face video { width: 100%; height: auto; aspect-ratio: 4 / 5; background: #fff; border: 1px solid #aeb4b6; }
+.pair .face figcaption { display: block; line-height: 1.4; }
+.screen { position: relative; aspect-ratio: 16 / 9; background: #fff; border: 1px solid #aeb4b6; }
+.pair figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; min-height: 2.75rem; font-size: .9375rem; color: var(--soft); }
+.pair label { color: var(--ink); margin-left: auto; }
+.key { display: inline-flex; align-items: center; gap: .5rem; }
+.key::before { content: ""; width: .9rem; height: .9rem; border-radius: 50%; }
+.true::before { border: 3px solid var(--true); }
+.seen::before { background: var(--seen); }
+#map { cursor: pointer; }
+.about { margin-top: 1.25rem; color: var(--soft); }
+.row { display: flex; flex-wrap: wrap; gap: .75rem; }
+.own { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: center; gap: 1.5rem var(--gap); margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
+.own > div { display: grid; gap: .5rem; }
+.own .row { margin-top: .75rem; }
+.own figure { margin: 0; display: grid; gap: .5rem; }
+.own video { width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); }
+.own figcaption { font-size: .9375rem; color: var(--soft); }
+.phone { display: none; font-weight: 600; }
+
+/* the camera version, over the whole window */
+.busy { overflow: hidden; }
+.live { position: fixed; inset: 0; z-index: 20; background: var(--paper); display: grid; grid-template-rows: auto 1fr; }
+#ink { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.top .name { font-weight: 700; }
+.mirror { transform: scaleX(-1); object-fit: cover; background: var(--shade); }
+.top { display: flex; align-items: center; gap: .75rem 1rem; padding: .6rem 1rem; border-bottom: 1px solid var(--line); min-height: 5rem; }
+#me { width: 5.35rem; height: 4rem; flex: none; }
+#say { flex: 1 1 10rem; font-weight: 600; line-height: 1.35; }
+#count { color: var(--soft); font-size: .9375rem; }
+#stop { flex: none; margin-left: auto; }
+[data-mode=mouse] #me, [data-mode=mouse] #say, [data-view=panel] #me, [data-view=dots] #me, [data-view=dots] .name, .live:not([data-view=dots]) #count { display: none; }
+
+/* While dots are shown, the bar shrinks to a line at the bottom, in the gaps between the dots. */
+[data-view=dots] .top { position: absolute; inset: auto 0 .4rem; border: 0; padding: 0; min-height: 0; }
+[data-view=dots] #count, [data-view=dots] #stop { position: absolute; bottom: 0; transform: translateX(-50%); white-space: nowrap; }
+[data-view=dots] #count { left: 38.5%; line-height: 2.75rem; }
+[data-view=dots] #stop { left: 61.5%; padding: 0 .75rem; border-color: var(--line); color: var(--soft); }
+[data-view=dots] #say { position: absolute; bottom: 4rem; left: 0; right: 0; text-align: center; margin: auto; max-width: none; }
+
+.panel { overflow: auto; align-content: safe center; justify-content: center; display: grid; gap: 1.5rem; padding: 1.5rem; outline: 0; }
+.panel .words { display: grid; gap: .75rem; max-width: 40rem; }
+.panel .words:has(dl) { max-width: none; width: min(60rem, 100vw - 3rem); }
+.panel video { width: min(100%, 22rem); aspect-ratio: 4 / 3; }
+.panel .btn { min-height: 6rem; min-width: min(100%, 16rem); font-size: 1.125rem; }
+.panel ol { margin: 0; padding-left: 1.25rem; display: grid; gap: .5rem; }
+.panel .facts dd { font-size: 1.125rem; }
+.panel .btn.aim, .keys .aim { background: linear-gradient(90deg, color-mix(in oklab, var(--accent), #fff 70%) calc(100% * var(--part, 0)), #fff 0); color: var(--ink); outline: 4px solid var(--accent); outline-offset: -4px; }
+
+.board { display: grid; grid-template-rows: auto auto 1fr; padding: 0 1rem 1rem; min-height: 0; }
+.board .out { font-size: clamp(1.5rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.2; padding-block: .75rem; max-width: none; min-height: 1.2em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.board .out.empty { color: var(--soft); font-weight: 400; }
+.board .mute { font-size: .9375rem; color: var(--soft); padding-bottom: .5rem; }
+.keys { grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: .5rem; min-height: 0; }
+.keys.many { grid-template-columns: repeat(4, 1fr); }
+.keys button { font-family: inherit; font-size: clamp(1.125rem, 2.6vw, 2.25rem); font-weight: 600; line-height: 1.2; color: var(--ink); background: var(--paper); border: 1px solid #aeb4b6; border-radius: 0; padding: .5rem; min-width: 0; cursor: pointer; }
+.keys button:hover { background: var(--shade); }
+.keys .go { background: var(--shade); color: var(--accent); }
+
+@media (max-width: 56rem) { .top { flex-wrap: wrap; } #say { flex-basis: 40%; } #tools { order: 1; } }
+@media (max-width: 40rem), (max-height: 30rem) and (pointer: coarse) { .phone { display: block; } }
+@media (max-width: 40rem) {
+  .pair { grid-template-columns: 1fr; padding: .5rem; }
+  .live[data-mode=camera][data-view=board] .name { display: none; }
+  .pair .face { max-width: none; margin: 0; grid-template-columns: 7rem 1fr; align-items: center; }
+  .keys, .keys.many { grid-template-columns: repeat(2, 1fr); }
+  /* The words keep their two lines when empty, so that the buttons below never move. */
+  .top { gap: .4rem .75rem; padding: .4rem .5rem; min-height: 0; }
+  #me { width: 3.9rem; height: 2.9rem; }
+  #say { order: 2; flex-basis: 100%; font-size: .9375rem; min-height: 2.7em; }
+  [data-view=dots] #say { min-height: 0; }
+  #tools { gap: .35rem; }
+  #tools .btn { padding: 0 .4rem; font-size: .75rem; }
+  .board { padding: 0 .5rem .5rem; }
+}

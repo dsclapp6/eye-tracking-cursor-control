@@ -8,13 +8,6 @@ When you look from one side of the screen to the other, your eyeballs turn. A we
 
 The trouble is scale. Looking one centimeter further along the screen moves the iris by about 0.2 millimeters.
 
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/eye-phone-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/eye-phone-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/eye-dark.svg">
-  <img alt="A drawing of an eye and a screen 58 cm away. The iris moves 0.2 mm and the gaze moves 1 cm." src="docs/eye-light.svg" width="100%">
-</picture>
-
 In a webcam picture that is a fraction of a pixel. Dim light, glare, a blink or a tilt of the head can change the measurement by more than that. Professional eye trackers use infrared lights and special cameras for this reason. With a webcam, being a few centimeters off is normal, so the real question became: *how do you click a small link with a pointer that is a few centimeters off?*
 
 ## How it works
@@ -132,17 +125,17 @@ The website runs the same method in JavaScript. A rewrite can go wrong in small 
 - **It praised eyes that never moved.** On a phone, a tester's fake eyes that stared at one spot were told their 2.9 cm miss was normal. Every miss is small on a small screen. The page now compares your miss with what always guessing the middle of that screen would score, and says so when it is hardly better.
 - **My test clicked at random.** On a busy computer, a blink that should last 0.45 seconds took anything up to several. I gave the test page its own clock, which moves one video frame at a time, and the results stopped depending on the computer.
 
-- **The first page explained too much.** It had 467 words around a small demo. The new one is a drawn eye that fills the screen. Its iris leaves the eye to become the calibration dot, then opens into the light you catch moths with. Every picture is made of lines that get thicker where it is bright, like the engraving on a banknote.
+- **The first page explained too much.** It had 467 words around a small demo. The next one was a drawn eye that filled a dark screen, whose iris became the calibration dot. It did not last either, as the last story below tells.
 
-I tested the whole visit, from calibration to the game, with simulated eye measurements in Chrome's engine, and the live face finder with real photos of six people. In Firefox and in Safari's engine I opened the pages and used the mouse. Then a real person sat down in front of it, which is the last story below.
+I tested the whole visit, from calibration to the game, with simulated eye measurements in Chrome's engine, and the live face finder with real photos of six people. In Firefox and in Safari's engine I opened the pages and used the mouse.
 
 ### Looking up and down (still open)
 
 On the real photos the typical miss is 3.0 cm up and down against 2.2 cm sideways. The eyelids cover the top and bottom of the iris, and the eye opening is much wider than it is tall, so there is less to measure. More calibration dots help: with 27 photos instead of nine, the miss falls from 4.5 to 3.3 cm overall. But nobody wants to look at 27 dots before using a mouse, so I kept nine.
 
-### The website after someone tried it
+### The second website
 
-The first person to try the website with a real camera found the calibration poor, could not press buttons by blinking, and could not find anything past the moths. So the site changed:
+With a real camera the calibration was poor, pressing by blinking did not work, and nothing past the moths was easy to find. So the site changed:
 
 - **Calibration** now has two kinds. Thorough, the default, shows 50 dots in two shuffled rounds, then checks nine parts of the screen and adds dots wherever it still misses. Quick keeps the nine dots. I chose this on the real photos: with 14 people, 9 dots missed by 5.0 cm, 25 by 3.5 and 50 by 3.2. Richer models gained at most 0.05 cm, which is noise, so the model stayed.
 - **Pressing** is by looking at a button for one second, with a line filling along its bottom edge. A blink or a short glance away does not reset it, and the cursor is pulled onto a nearby button. Blinking is now an option.
@@ -156,7 +149,7 @@ The website also forgot everything when you left, so every visit cost another tw
 
 ### The website with glasses, on a lap
 
-The same version then met a harder and very ordinary case: one person, wearing glasses, with the laptop on their lap. It was better than their first try and still not good enough. They hated how it kept zooming in.
+Next I worked on two harder and very ordinary cases: glasses, and a laptop that moves because it is on a lap. That version was not good enough for either, and its close-ups kept zooming in, which was tiring.
 
 **The zoom had to go.** Without it, and with nothing else changed, simulated people pressed the wrong button 27% to 48% of the time instead of 5% to 22%. Three things could replace it:
 
@@ -166,13 +159,29 @@ The same version then met a harder and very ordinary case: one person, wearing g
 
 The drawn eye also flew toward the visitor at every change of screen. I had stopped noticing it. It is a plain fade now.
 
-**Glasses.** The old calibration averaged both eyes, so a reflection on one spoiled both. Now each eye has its own model, which also sees a picture of it 14 by 6 dots small. If something bright covers one iris, the other eye takes over. Those little pictures brought the largest gain on real photos: 3.2 to 2.4 cm after 50 dots, and 3.3 to 2.6 for people with glasses. The photos hold only five people with glasses, though, and almost no glare.
+**Glasses.** The old calibration averaged both eyes, so a reflection on one spoiled both. Now each eye has its own model, which also sees a picture of it 12 by 7 dots small. If something bright covers one iris, the other eye takes over. Those little pictures brought the largest gain on real photos: 3.2 to 2.4 cm after 50 dots, and 3.3 to 2.6 for people with glasses. The photos hold only five people with glasses, though, and almost no glare.
 
 **A moving laptop.** Head position was already in the formulas, but calibrating with a still head teaches them little about moving. After a move of more than 4 cm, the miss was 5.4 cm. Twenty extra looks while leaning about bring it to 2.8.
 
 **Learning from presses came back.** I had removed it twice, because it made no difference to simulated people. It still makes none. On real photos in the order they were taken, it is the best thing I found: 4.5 cm without it, 2.7 with it. Simulated people don't change over an afternoon the way real ones do, so I had believed the wrong test.
 
-I still cannot tell which of these hurt that person most. The page has a Test button now, which measures it on their own screen and saves nothing.
+I still cannot tell which of these matters most in real use. The page has a Test button now, which measures the miss on your own screen and saves nothing.
+
+### The page that stared back
+
+I was proud of the drawn eye, but it was creepy: a dark page where a huge eye watches you while a camera does too. The eye, the dark, the moths and the piano are all gone. The page is white now, and the first thing on it is something to look at without a camera.
+
+**Showing the error.** A demo of eye tracking needs a person whose true gaze is known, and photos that may be published. I found webcam photos of eight people looking at 21 dots, under a license that allows sharing with credit. Then I read what the people had agreed to: use in the study, in the collection and in scientific publications. A website is not on that list, so the license was not enough. The page draws each face as thin lines from the points found on it, one look a second, beside the screen the person was looking at. Every answer is computed without any photo of that dot.
+
+The photos turned out to be mirror images. Writing in one of them read backwards, which gave it away. The collection also leaves out how big the screens were, so I assume 32 cm and say so.
+
+**A stranger asked whether it could help a relative who can't use their hands.** The old page could not answer. The dots came up on an empty screen with no word about why, "I can't find a camera" gave nothing to check, and there was nothing useful to press at the end. Now it says what each step is for, lists what to check, and ends in a board that speaks phrases or spells words. It also says plainly that it can only press its own buttons.
+
+**Twelve buttons were too many.** My first board had twelve, because more phrases looked more useful. Simulated people pressed the wrong one in 2% to 20% of tries, worst with glasses. With six, it was 0% to 7%. A second page of phrases costs two seconds. A wrong "I am in pain" costs more. So there are six, and eight only for picking letters, where a mistake can be undone.
+
+**The demo never showed a button.** Someone who tried the page without a camera saw dots and misses, and never the thing it is for. So the same real answers now also land on the board's six buttons. Of 560 looks by eight people, 91% landed on the right one, and one person got only 83%. That is worse than my simulated people did. There is also a recording of the camera version with a simulated person, and it says so.
+
+**The face that was never found.** Now and then the camera version said it could not see a face that was plainly there, and never recovered. MediaPipe reads each picture through the graphics chip. When the browser takes that away, every answer after it is "no face", with no error. I could cause the same thing by taking it away on purpose. The page now notices and starts a new face finder. It also does that whenever no face turns up for a few seconds, in case there are other causes.
 
 ## What it taught
 
@@ -184,5 +193,6 @@ I still cannot tell which of these hurt that person most. The page has a Test bu
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- The person with the glasses and the lap tries the website again. Until it works for them, it is not done.
+- The website with a live camera, with glasses and with the laptop on a lap. Until it works there, it is not done.
+- Someone who needs a board like this should say what is wrong with it. No one who does has seen it yet.
 - If the website's calibration holds up, move it into the Mac app.

@@ -53,7 +53,7 @@ console.log(JSON.stringify({
   corners: [moved([100, 200]), moved([160, 230])],
   tracks: data.people.map(({ noise, ear, frames }) => {
     const tracker = new Tracker({ noise, ear, point: (o) => o.raw });
-    return frames.map(([t, o]) => { const g = tracker.next(o, t); return g && [...g.raw, ...g.point, +g.blink, +g.dwell, +g.cancel]; });
+    return frames.map(([t, o]) => { const g = tracker.next(o, t); return g && [...g.raw, ...g.point, +g.blink, +g.cancel]; });
   }) }));
 """
 
@@ -75,7 +75,7 @@ def python_track(fit, frames):
     tracker, out = Tracker(fit), []
     for t, o in frames:
         g = tracker(o, t)
-        out.append(g and [*map(float, g.raw), *map(float, g.point), int(g.blink), int(g.dwell), int(g.cancel)])
+        out.append(g and [*map(float, g.raw), *map(float, g.point), int(g.blink), int(g.cancel)])
     return out
 
 

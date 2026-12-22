@@ -2,78 +2,130 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Eye Cursor: steer with your eyes</title>
-<meta name="description" content="Catch moths and press buttons with your eyes, using a webcam.">
-<meta name="theme-color" content="#0c1110">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eye Cursor: press buttons by looking at them</title>
+<meta name="description" content="Works out where on the screen someone is looking, from an ordinary webcam, so that people who can't use their hands can press buttons and speak.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preload" href="gloock.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="site.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main>
-  <section id="hero">
-    <canvas id="eye" role="img" aria-label="A huge gray eye with a sea-green iris, looking at your pointer"></canvas>
-    <div class="words">
+<header class="bar"><div class="wrap">
+  <a class="name" href="#top">Eye Cursor</a>
+  <a href="#demo">Demo</a><a href="#built">How it's built</a><a href="#uses">Uses</a><a href="#results">Results</a>
+  <a href="https://github.com/dsclapp6/eye-tracking-cursor-control">Code</a>
+</div></header>
+<main id="top">
+  <div class="wrap intro">
+    <h1>Eye Cursor</h1>
+    <p>Works out where on the screen you are looking, using an ordinary webcam. It is for people who can't use their hands. In tests on photos it typically missed by 2.4 cm, so it needs big buttons.</p>
+  </div>
+  <section id="demo" class="wrap" aria-label="Demo">
+    <div class="picks">
+      <div class="tabs" id="views" role="group" aria-label="What the screen shows"><button type="button" data-show="buttons" aria-pressed="true">Buttons</button><button type="button" data-show="dots" aria-pressed="false">Dots</button></div>
+      <div class="tabs" id="clips" role="group" aria-label="Clip"></div>
+    </div>
+    <div class="stage pair">
+      <figure>
+        <div class="screen" id="screen"><canvas class="over" id="map"></canvas></div>
+        <figcaption>
+          <span class="key true">Dot they looked at</span><span class="key seen">Where Eye Cursor says they looked</span>
+          <label><input type="checkbox" id="all"> <span id="all-of">All 14 answers</span></label>
+        </figcaption>
+      </figure>
+      <figure class="face">
+        <video id="video" aria-label="Line drawing of a face, turning its eyes from dot to dot"></video>
+        <figcaption>Drawn from webcam photos of a real person. The photos aren't shown because the people in them only agreed to research use.</figcaption>
+      </figure>
+    </div>
+    <div class="controls" id="controls"></div>
+    <dl class="facts" id="facts">
+      <div><dt id="miss-of">This look</dt><dd id="miss"></dd></div>
+      <div><dt id="usual-of">The right button in this clip</dt><dd id="usual"></dd></div>
+      <div><dt id="right-of">Looks left out</dt><dd id="right"></dd></div>
+    </dl>
+    <p class="about" id="about"></p>
+    <div class="own">
       <div>
-        <h1>Look. Hold. Click.</h1>
-        <p>Steer with your eyes, using a webcam.</p>
+        <h2>Try it with your own eyes</h2>
+        <p>Calibrate for 30 seconds or 2 minutes, then choose phrases or spell words by looking at big buttons, and the browser says them aloud. It can only press the buttons on this page. The camera picture stays in your browser.</p>
+        <p class="phone">You are on a small screen. This works much better on a laptop, because its buttons are bigger.</p>
+        <div class="row"><button class="btn main" id="camera" type="button">Try it with your camera</button><button class="btn" id="board-only" type="button">See the buttons first</button></div>
       </div>
-      <div class="buttons">
-        <button id="camera" class="main">Use my eyes</button>
-        <button id="mouse">Use my <span class="fine">mouse</span><span class="touch">finger</span></button>
-      </div>
+      <figure>
+        <video id="tour" controls muted playsinline poster="clips/live.jpg" aria-label="A blue dot moves over the screen, then a button is looked at, fills with color and is pressed"></video>
+        <figcaption>Recorded with a simulated person, whose eyes are easier to follow than real ones. Most of the calibration is cut out.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section id="night">
-    <canvas role="img" aria-label="Moths in a dark wood, lit by a ring that follows your pointer"></canvas>
-    <h2>Your gaze is the light.</h2>
+  <section id="built" class="wrap">
+    <h2>How it's built</h2>
+    <ol class="steps">
+      <li><img src="steps/face.jpg" alt="Several hundred small gray points in the shape of a face, with blue points around both irises" loading="lazy"><h3>Find the face</h3><p>MediaPipe, a ready-made model from Google, marks 478 points on the face, including the edge of each iris.</p></li>
+      <li><img src="steps/eyes.jpg" alt="A line drawing of a face with a box around each eye, beside two coarse grids of light and dark squares" loading="lazy"><h3>Measure each eye</h3><p>My code turns each eye level and notes where the iris sits. It also shrinks the eye to 84 squares ranked from dark to light, so that brighter light changes little. The squares in this picture come from a shaded drawing.</p></li>
+      <li><img src="steps/learn.jpg" alt="A screen with 21 dots, a gray arrow at each from a first guess that is far off to an answer close to the dot" loading="lazy"><h3>Learn from known dots</h3><p>A first guess comes from the shape of an eyeball. Looking at dots in known places then corrects it for this person. The gray end of each line is the guess, and the blue end is the corrected answer.</p></li>
+      <li><img src="steps/press.jpg" alt="The board of big buttons, with the one being looked at outlined in blue" loading="lazy"><h3>Steady it and press</h3><p>The answers jitter, so the live version averages them while the eyes rest. Looking at a button for one second presses it, and each press teaches the calibration a little more.</p></li>
+    </ol>
+    <p>The page is plain JavaScript and does all its work in the browser, with no server. The same method in Python moves the real cursor on a Mac.</p>
   </section>
 
-  <section id="steady">
-    <canvas role="img" aria-label="Scattered dots around your pointer, with a steady green ring among them"></canvas>
-    <h2>Each dot guesses where you look.</h2>
-    <p>Averaged, they hold still.</p>
+  <section id="uses" class="wrap">
+    <h2>What it's for</h2>
+    <div class="uses">
+      <div><h3>Speaking without hands or voice</h3><p>Someone who can't speak or point can choose phrases on a board, or spell out words. The board here does that. It has not been tested with patients.</p></div>
+      <div><h3>Using a computer</h3><p>This page can only press its own buttons. The Mac app in the code can move and click the real cursor in any app, but few apps have buttons this big, so it zooms in first.</p></div>
+      <div><h3>Controls that stay clean</h3><p>A kiosk or a machine with a few large buttons could be used without touching it.</p></div>
+      <div><h3>Studying where people look</h3><p>It can show which part of a page draws attention. Reading research needs a real eye tracker, which is several times more exact.</p></div>
+    </div>
+  </section>
+
+  <section id="results" class="wrap">
+    <h2>How well it works</h2>
+    <div class="scroll"><table>
+      <tr><th>Test on webcam photos with known answers</th><th>Typical miss</th></tr>
+      <tr><td>13 people, after looking at 50 dots</td><td>2.4 cm</td></tr>
+      <tr><td>The four of them who wear glasses</td><td>2.6 cm</td></tr>
+      <tr><td>After a quick calibration with 9 dots</td><td>4.2 cm</td></tr>
+      <tr><td>After the head moved more than 4 cm, with some moving during calibration</td><td>2.8 cm</td></tr>
+      <tr><td>The eight people the clips come from, all 21 dots and five head positions</td><td>1.7 cm on a 32 cm wide screen</td></tr>
+      <tr><td>Always guessing the middle of the screen, for comparison</td><td>9 cm</td></tr>
+    </table></div>
+    <ul class="plain">
+      <li>Dim light, reflections on glasses and a screen that shakes all make it worse.</li>
+      <li>On the photos the clips come from, 9% of looks landed on the wrong button of the six. For the worst of the eight people it was 17%.</li>
+      <li>Simulated people with misses this large pressed the wrong button on the six-button board in 0% to 7% of tries, and most often with glasses. Real people may do worse.</li>
+      <li>These are photos. Nobody has measured the camera version live yet.</li>
+      <li>It is a personal project, not a medical device. Anyone who depends on such a tool needs a proper eye tracker and a specialist's help.</li>
+    </ul>
   </section>
 </main>
+<footer><div class="wrap">
+  <nav><a href="https://darioushclapp.com">darioushclapp.com</a><a href="https://github.com/dsclapp6/eye-tracking-cursor-control">Code on GitHub</a><a href="licenses.txt">Licenses</a></nav>
+  <p>Webcam photos: <a href="https://doi.org/10.5281/zenodo.6045494">Database of Webcam Photos Recorded in Videoconference-like Settings</a> by Inka Schmitz, Lara Sloan and Wolfgang Einhäuser, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, turned into line drawings. The photos themselves are not shown. Face model: MediaPipe by Google, Apache 2.0. The first four results use <a href="https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation">MPIIFaceGaze</a>.</p>
+</div></footer>
 
-<footer><a href="https://github.com/dsclapp6/eye-tracking-cursor-control">GitHub</a><a href="about.html">About</a><a href="https://darioushclapp.com">darioushclapp.com</a></footer>
-
-<div id="stage" hidden>
-  <div id="desk">
-    <svg class="scenery" viewBox="0 0 1200 750" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <path class="sky" d="M0 0h1200v750H0z"/><circle class="moon" cx="905" cy="180" r="70"/>
-      <path class="far" d="M0 455 170 350l140 86 205-160 178 150 160-92 180 120 167-84v420H0z"/>
-      <path class="mid" d="M0 560q150-96 310-34t330-12 290 8 270-44v272H0z"/>
-      <path class="near" d="M0 662q210-70 420-22t400-8 380-6v124H0z"/>
-    </svg>
-    <div class="dock">
-      <button data-app="piano" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#e6ece9" d="M6 14h52v38H6z"/><path stroke="#0c1110" stroke-width="2" d="M19 14v38M32 14v38M45 14v38"/><path fill="#0c1110" d="M15 14h8v22h-8zM28 14h8v22h-8zM41 14h8v22h-8z"/></svg>Piano</button>
-      <button data-app="moths" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#cfd8d4" d="M31 27C22 13 8 10 4 14c2 10 5 18 13 20-5 4-5 14 1 16 6 1 10-6 13-14h2c3 8 7 15 13 14 6-2 6-12 1-16 8-2 11-10 13-20-4-4-18-1-27 13z"/><g fill="#3fb68b"><circle cx="15" cy="23" r="4"/><circle cx="49" cy="23" r="4"/></g></svg>Moths</button>
-      <button data-app="scenes" data-click><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#cfd8d4" d="M6 12h52v40H6z"/><circle cx="43" cy="25" r="7" fill="#3fb68b"/><path fill="#56635e" d="m6 46 16-18 13 13 8-7 15 14v4H6z"/></svg>Scenes</button>
+<div class="live" id="live" role="dialog" aria-label="Eye Cursor with your camera" hidden>
+  <canvas id="ink" aria-hidden="true"></canvas>
+  <div class="top">
+    <span class="name">Eye Cursor</span>
+    <video class="mirror" id="me" muted playsinline aria-label="Your camera"></video>
+    <p id="say" role="status"></p>
+    <div class="row" id="tools" hidden>
+      <button class="btn" id="recenter" type="button">Recenter</button>
+      <button class="btn" id="blink" type="button"></button>
+      <button class="btn" id="test" type="button">Test</button>
+      <button class="btn" id="again" type="button">Calibrate again</button>
     </div>
-    <section class="window" id="piano" aria-label="Piano" hidden>
-      <div class="keys"></div>
-    </section>
-    <section class="window" id="scenes" aria-label="Scenes" hidden>
-      <div class="swatches"><button data-scene="night" data-click>Night</button><button data-scene="mist" data-click>Mist</button><button data-scene="day" data-click>Day</button></div>
-    </section>
+    <p id="count"></p>
+    <button class="btn" id="stop" type="button">Stop the camera</button>
   </div>
-  <canvas id="ink" role="img" aria-label="The game, steered by gaze"></canvas>
-  <canvas id="top" aria-hidden="true"></canvas>
-  <p id="say" role="status"></p>
-  <div id="card" role="dialog" aria-modal="false" aria-labelledby="card-title" tabindex="-1" hidden></div>
-  <div id="hud">
-    <button id="menu">Menu</button>
-    <div id="tools">
-      <button id="clicks" aria-keyshortcuts="C">Click by blinking</button>
-      <button id="recenter" aria-keyshortcuts="R">Recenter</button>
-      <button id="test">Test</button>
-      <button id="again">Calibrate</button>
-      <button id="leave" aria-keyshortcuts="Escape">Leave</button>
-    </div>
+  <div class="panel" id="panel" tabindex="-1" aria-labelledby="panel-title"></div>
+  <div class="board" id="board" hidden>
+    <p class="out" role="status"></p>
+    <p class="mute" hidden>This browser has no voice of its own, so the words only appear here.</p>
+    <div class="keys"></div>
   </div>
 </div>
 </body>
