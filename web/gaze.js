@@ -179,3 +179,12 @@ export function clean(obs) {
  *  On real photos of 15 people the ratio was about a half (4.5 and 9.1 cm). */
 export const grade = (missed, guess) =>
   (missed > .8 * guess ? "useless" : missed > 5 || missed > .6 * guess ? "rough" : missed < 2.5 && missed < .3 * guess ? "good" : "normal");
+
+/** Did the eyes move along with the dots? looks: [[obs, target], ...]. The correlation, side to side, between where the
+ *  uncalibrated eyes point and the dots: near 1 for eyes that follow, near 0 for eyes that do not. */
+export function follow(looks) {
+  const seen = looks.filter(([obs]) => obs.length).map(([obs, [x]]) => [median(obs.map((o) => o.ex + o.d * (G * o.ox + C * o.fx))), x]);
+  const [a, b] = [0, 1].map((k) => { const m = mean(seen.map((s) => s[k])); return seen.map((s) => s[k] - m); });
+  return dot(a, b) / (Math.sqrt(dot(a, a) * dot(b, b)) || 1);
+}
+export const FOLLOWED = .6; // below this they did not

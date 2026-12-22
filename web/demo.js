@@ -9,7 +9,7 @@ const EDGE = (dot) => Math.floor(dot / 7) === 1; // the middle row, on the edge 
 /** Which of the board's six buttons a point is on, when they fill the screen. */
 const button = ([x, y]) => Math.min(Math.max(Math.floor(x * 3), 0), 2) + 3 * Math.min(Math.max(Math.floor(y * 2), 0), 1);
 const wrong = ({ dot, answer }) => button(answer) !== button(DOTS[dot]);
-const WIDE = 32; // cm, the screen the answers assume
+const WIDE = 32, HIGH = 18; // cm, the screen the answers assume
 const css = getComputedStyle(document.documentElement), SEEN = css.getPropertyValue("--seen"), TRUE = css.getPropertyValue("--true");
 const map = $("#map"), pen = map.getContext("2d");
 
@@ -38,7 +38,7 @@ function draw(t) {
   if (!looks.length) return;
   const i = Math.min(Math.floor(t), looks.length - 1), { dot, answer, miss } = looks[i];
   const p = Math.min((t - i) / .2, 1), from = looks[Math.max(i - 1, 0)].answer, all = $("#all").checked;
-  const state = `${i} ${p} ${all} ${board}`;
+  const { paused } = player.video, state = `${i} ${p} ${all} ${board} ${paused}`;
   if (state === drawn) return;
   drawn = state;
 
@@ -71,7 +71,19 @@ function draw(t) {
   pen.strokeStyle = TRUE;
   pen.stroke();
   disc(...now, 9 * unit, SEEN);
-  words("#miss", !board ? off(miss) : EDGE(dot) ? "On the edge" : wrong(looks[i]) ? "Wrong button" : "Right button");
+  words("#miss", !board ? off(miss) : EDGE(dot) ? "Not counted" : wrong(looks[i]) ? "Wrong button" : "Right button");
+  words("#story", paused ? story(looks[i]) : board ? "The middle row of dots lies between two rows of buttons, so those 7 looks don't count." : "Each dot is a place this person looked at. Click one to see that look.");
+}
+
+/** What happened in one look, in words. */
+function story({ dot, answer, miss }) {
+  const [x, y] = DOTS[dot], right = (answer[0] - x) * WIDE, down = (answer[1] - y) * HIGH, near = Math.max(Math.abs(right), Math.abs(down)) / 2;
+  const ways = [Math.abs(down) > near && (down > 0 ? "lower" : "higher"), Math.abs(right) > near && `to the ${right > 0 ? "right" : "left"}`].filter(Boolean).join(" and ");
+  const landed = `The answer landed ${off(miss)} ${ways}`;
+  if (!board) return `They looked at the ringed dot. ${landed}.`;
+  if (EDGE(dot)) return "This dot lies between two rows of buttons, so this look doesn't count.";
+  const edge = Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3)) * WIDE < 1.5;
+  return `They looked ${edge ? "near the edge of" : "at"} “${HOME[button([x, y])]}”. ${landed}, ${wrong({ dot, answer }) ? "on" : "still on"} “${HOME[button(answer)]}”.`;
 }
 
 /** The board's buttons. The one the answer lands on is filled, and the one the person looked at has a dark edge. */
@@ -102,6 +114,7 @@ const worst = Object.assign(document.createElement("button"), { type: "button", 
   pause();
   const bad = (look) => look.miss + (board && wrong(look) ? 1 : 0); // a wrong button is worse than any miss
   player.seek(looks.indexOf(shown().reduce((a, b) => (bad(b) > bad(a) ? b : a))) + .5);
+  $(".pair").scrollIntoView({ block: "nearest" }); // the button is below it, so part of it may be out of sight
 } });
 $("#controls").append(worst);
 
@@ -134,13 +147,13 @@ function sum() {
   });
   words("#all-of", `All ${set.length} answers`);
   for (const [id, name, value] of board
-    ? [["#miss", "This look"], ["#usual", "The right button in this clip", `${good} times out of ${set.length}`], ["#right", "Looks left out", `${looks.length - set.length} of ${looks.length}`]]
+    ? [["#miss", "This look"], ["#usual", "The right button in this clip", `${good} times out of ${set.length}`], ["#right", "The right button for all eight people", "91% of looks"]]
     : [["#miss", "This answer is off by"], ["#usual", "Typical for this clip", `${off(misses[10])} on a ${WIDE} cm wide screen`], ["#right", "The nearest dot was the right one", `${nearest.length} times out of ${looks.length}`]]) {
     words(`${id}-of`, name);
     if (value) words(id, value);
   }
-  words("#about", board ? "These are the same answers, on the six buttons of the board. The people were looking at dots, so nothing was really pressed. The middle row of dots lies on the edge between buttons and is left out of the count. Over all eight people in the collection, 509 of 560 looks landed on the right button, or 91%."
-    : "Click any dot on the screen to see the face and the answer while the person looked at it. The answers were worked out in advance, by the same code the camera version runs.");
+  words("#about", board ? "The answers were worked out in advance, by the same code the camera version runs. The people were looking at dots, so nothing was really pressed. The 91% is 509 of 560 looks."
+    : "The answers were worked out in advance, by the same code the camera version runs.");
 }
 
 for (const tab of document.querySelectorAll("#views button")) tab.onclick = () => {

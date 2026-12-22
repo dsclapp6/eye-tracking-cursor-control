@@ -8,8 +8,9 @@ export const HOME = ["Yes", "I need help", "No", "More phrases", "Spell a word",
 
 /** root needs an .out line for the message and a .keys grid. recenter: what that button does. camera: is it on? */
 export function makeBoard(root, { recenter, camera }) {
-  const out = root.querySelector(".out"), keys = root.querySelector(".keys"), speech = window.speechSynthesis;
+  const out = root.querySelector(".out"), wipe = root.querySelector(".wipe"), keys = root.querySelector(".keys"), speech = window.speechSynthesis;
   let text = "", spelled = ""; // the message, and the part of it that was spelled out
+  let wiped = null; // both, from before the last Clear
 
   /** Speak with a voice that is on this device: some browsers offer others that send the words to a server. */
   function speak(words) {
@@ -23,10 +24,25 @@ export function makeBoard(root, { recenter, camera }) {
   speech?.getVoices(); // some browsers only start loading them when asked
 
   function write(words) {
-    text = words;
+    [text, wiped] = [words, null];
     out.textContent = text || "Your message appears here.";
     out.classList.toggle("empty", !text);
+    [wipe.textContent, wipe.disabled] = ["Clear", !text];
   }
+
+  // Eyes slip, so a cleared message can be brought back.
+  wipe.onclick = () => {
+    if (wiped) {
+      const [words, letters] = wiped;
+      write(words);
+      spelled = letters;
+      return;
+    }
+    const before = [text, spelled];
+    speech?.cancel();
+    write(spelled = "");
+    [wiped, wipe.textContent, wipe.disabled] = [before, "Undo", false];
+  };
 
   /** buttons: [label, action, class]. */
   function lay(buttons) {
@@ -43,7 +59,7 @@ export function makeBoard(root, { recenter, camera }) {
   const spell = () => lay([...GROUPS.map((g) => [[...g].join(" "), () => letters(g)]), ["Speak", () => speak(text), "go"], ["Space and delete", edit, "go"]]);
   const letters = (group) => lay([...[...group].map((l) => [l, () => { type(text + l); spell(); }]), ["Back", spell, "go"]]);
   const edit = () => lay([["Space", () => { type(`${text} `); spell(); }], ["Speak", () => speak(text)], ["Delete", () => type(text.slice(0, -1))],
-    ["Clear", () => type("")], ["More letters", spell, "go"], ["Back to phrases", home, "go"]]);
+    ["More letters", spell, "go"], ["Back to phrases", home, "go"]]);
   // Eyes can't help landing on things, so there has to be a place to rest.
   const pause = () => lay([["Go on", home, "go"], ...(camera() ? [["Recenter", recenter]] : [])]);
 

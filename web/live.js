@@ -1,5 +1,5 @@
 // The camera version: allow the camera, calibrate, then press the buttons of a talking board by looking at them.
-import { AWAY, Calibration, clean, grade, mean, median, median2 } from "./gaze.js";
+import { AWAY, Calibration, clean, follow, FOLLOWED, grade, mean, median, median2 } from "./gaze.js";
 import { makeBoard } from "./board.js";
 import { JOLT, Press, Tracker, snap } from "./pointer.js";
 
@@ -34,6 +34,8 @@ let home = null, calibratedSize = null, thorough = true, dots = []; // how they 
 let recent = [], hints = []; // the last measurements, and what the last seconds were like
 let hold = null, cursor = null, aim = null, lit = [], lastFace = 0, quietUntil = 0;
 let pointerAt = -9; // when the mouse or a finger last moved
+let changedAt = 0, misfitAt = null, calm = 0; // when the size last changed, since when it is wrong, and until when no look counts
+let calibrating = false, kept = null; // kept: what was on the screen when the size became wrong
 let reading = 0; // until when looking presses nothing, because a new screen of words has just come up
 
 // ---------------------------------------------------------------- places
@@ -52,10 +54,52 @@ const toPx = (p) => [clip(W / 2 - p[0] * cm, 0, W - 1), clip(-p[1] * cm, 0, H - 
 const toCm = (p) => [(W / 2 - p[0]) / cm, -p[1] / cm];
 const at = ([x, y]) => [x * W, y * H];
 
+/** Is the window still the size of the calibration? A phone's address bar changes only the height, at the bottom, and
+ *  that moves nothing. */
+const fits = () => !calibratedSize || (Math.abs(W - calibratedSize[0]) <= 1 && Math.abs(H - calibratedSize[1]) <= 120);
+const STILL = .5, BRIEF = 1; // s without a change that make a size final, and s that a wrong size may last
+
+/** Resolves once the size has held still, which a full-screen animation can put off. */
+const steady = () => new Promise((done) => (function wait() { now() - changedAt < STILL ? requestAnimationFrame(wait) : done(); })());
+
+/** While the size is wrong, no look counts. If it stays wrong, calibrate again or, when that was finished, ask. */
+function checkSize() {
+  if (fits()) {
+    misfitAt = null;
+    if (kept) putBack();
+    return;
+  }
+  const t = now();
+  misfitAt ??= t;
+  calm = t + SETTLE;
+  if (kept || t - misfitAt < BRIEF || t - changedAt < STILL) return;
+  task?.stop();
+  if (calibrating) return void calibrate("The window changed size, so this starts again.");
+  task = null;
+  kept = { view: stage.dataset.view, words: [...panel.childNodes] };
+  showPanel("The window changed size.", "The calibration only fits the size it was made for. Put the window back, or calibrate again.", [["Calibrate again", () => calibrate()]]);
+}
+
+/** The old size is back, and with it the calibration. */
+function putBack() {
+  const { view, words } = kept;
+  kept = null;
+  tracker.restart();
+  if (view === "panel") panel.replaceChildren(...words);
+  show(view === "panel" ? "panel" : "board");
+  say("The size is right again.");
+}
+
+/** Leave any calibration behind. */
+function forget() {
+  run++; // and any that is still waiting to begin
+  [tracker, calibration, task, calibratedSize, kept, calibrating] = [null, null, null, null, null, false];
+}
+
 /** Every button the eyes can press, in stage pixels. The small ones in the top bar are for the mouse. */
 function targets() {
   const origin = stage.getBoundingClientRect();
-  return [...stage.querySelectorAll("#panel button, #board .keys button")].filter((el) => el.getClientRects().length && !el.disabled).map((el) => {
+  return [...stage.querySelectorAll("#panel button, #board button")].filter((el) => el.getClientRects().length && !el.disabled).map((el) => {
     const r = el.getBoundingClientRect();
     return { el, x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
   });
@@ -119,6 +163,7 @@ function sample(o, t) {
   if (o) lastFace = t;
   if (t - lastFace > .5 && (task || calibration)) say("The camera can't see your face. Come back into the picture.", .6);
   if (o) watchOut(o, t);
+  if (kept || t < calm) return;
   if (task) return task.sample(o, t);
   if (!tracker) return;
   const g = tracker.next(o, t);
@@ -213,7 +258,7 @@ function shut() {
   mode = null;
   stopCamera();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  [tracker, calibration, task, calibratedSize] = [null, null, null, null];
+  forget();
   keys.quiet();
   say("");
   stage.hidden = true;
@@ -245,7 +290,8 @@ export async function useCamera() {
   open("camera");
   mode = "camera";
   const mine = ++attempt, stale = () => mode !== "camera" || mine !== attempt; // left, or left and asked again
-  [tracker, calibration, recent, hints, home, task] = [null, null, [], [], null, null];
+  forget();
+  [recent, hints, home] = [[], [], null];
   showPanel(mine > 1 ? "Looking for the camera again…" : "Your browser is asking to use the camera.",
     "Choose Allow. The picture is studied inside this browser and is never sent or saved.", [["Cancel", close]]);
   const patience = new Promise((done) => setTimeout(done, mine > 1 ? 900 : 0)); // long enough to see that it did try
@@ -275,11 +321,13 @@ const MISSING = ["If the camera is a separate one, unplug it and plug it in agai
 const BUSY = ["Close other apps that may be using the camera, such as a video call.", "If the camera is a separate one, unplug it and plug it in again.", "Press Try again."];
 const OLD = ["Open this page in a recent version of Chrome, Safari, Edge or Firefox.", "Press Try again."];
 
+const byHand = ["Use the board by hand", () => { stopCamera(); forget(); mode = "mouse"; toBoard(); }];
+
 function trouble(title, steps) {
   stopCamera();
-  [task, calibration, tracker] = [null, null, null];
+  forget();
   const again = attempt > 1 ? `Tried again at ${new Date().toLocaleTimeString()}, with the same result.` : "";
-  showPanel(title, again, [["Try again", useCamera], ["Use the board by hand", () => { mode = "mouse"; toBoard(); }]], { steps });
+  showPanel(title, again, [["Try again", useCamera], byHand], { steps });
 }
 
 function startFinder() {
@@ -339,7 +387,7 @@ function setUp() {
   showPanel("Getting ready", "", [["Start (2 minutes)", () => begin(true)], ["Quick version (30 seconds)", () => begin(false)]], { picture: true });
   const phone = matchMedia("(pointer: coarse)").matches;
   panel.querySelector(".words").append(Object.assign(document.createElement("p"), { className: "note", textContent:
-    `Next, a blue dot moves around the screen. Look at it until it moves on. That is how the page learns where your eyes point. ${phone ? "Prop up the phone first, so that it stays still. A laptop works better, because its buttons are bigger. " : ""}In tests on photos, the longer version missed by 2.4 cm and the quick one by 4.2 cm.` }));
+    `Next, a blue dot moves around the screen. Look at it until it moves on. That is how the page learns where your eyes point. ${phone ? "Prop up the phone first, so that it stays still. A laptop works better, because its buttons are bigger. " : ""}In tests on photos, the quick version missed by almost twice as much.` }));
   const buttons = [...panel.querySelectorAll("button")], began = now();
   const small = new OffscreenCanvas(32, 24).getContext("2d", { willReadFrequently: true });
   buttons.forEach((b) => { b.disabled = true; });
@@ -384,8 +432,8 @@ function lightOn(face, video, small) {
 async function begin(full) {
   thorough = full;
   if (!document.fullscreenElement) await stage.requestFullscreen?.().catch(() => {}); // a bigger window is easier to hit
-  await new Promise((done) => setTimeout(done, 500)); // until the new size has settled
-  if (mode === "camera" && camera.stream) calibrate();
+  changedAt = now(); // the new size may only show up a moment later
+  calibrate();
 }
 
 /** The last calibration for a window of this size, kept in this browser as sums of numbers, or null. */
@@ -403,6 +451,7 @@ function keep() {
 // ------------------------------------------------------------- calibration
 
 let dot = null; // where the calibration dot is now
+let run = 0; // counts calibrations, so that only the newest goes on
 
 /** Send the dot to a spot; after the eyes settle, call take(o, t) until `seconds` of face time have passed. */
 function watch(spot, label, seconds, take, settle) {
@@ -433,9 +482,14 @@ function watch(spot, label, seconds, take, settle) {
 
 /** Nine dots, then five to test, as in the Mac app; or 50 in two shuffled rounds, then a check of each part of the
  *  screen, with more dots wherever it still misses. */
-async function calibrate() {
-  [calibration, tracker, home, dots, dot] = [null, null, null, [], null];
+async function calibrate(note = "") {
+  forget();
+  const mine = run;
+  [home, dots, dot] = [null, [], null];
   say("");
+  await steady();
+  if (mine !== run || mode !== "camera" || !camera.stream) return;
+  calibrating = true;
   measureStage();
   calibratedSize = [W, H];
   let done = 0, total = (thorough ? 2 * GRID.length + CHECK.length : ORDER.length + TEST.length) + 1;
@@ -451,7 +505,7 @@ async function calibrate() {
     const spots = thorough ? [...shuffle(GRID), ...shuffle(GRID)] : ORDER.map((i) => NINE[i]);
     spots.unshift(...spots.splice(spots.findIndex(([x, y]) => x === .5 && y === .5), 1)); // begin in the middle
     for (const [i, spot] of spots.entries()) {
-      const words = i ? thorough && LEAN[i] : "Look at the blue dot until it moves.";
+      const words = i ? thorough && LEAN[i] : `${note} Look at the blue dot until it moves.`.trim();
       await collect(spot, words || "", thorough ? .5 : COLLECT, i ? (words ? 2.2 : thorough ? .7 : SETTLE) : 3.5);
     }
     await collect([.5, .5], "Keep looking at the dot, and slowly turn your head from side to side.", HEAD, 2.5, true);
@@ -474,12 +528,12 @@ async function calibrate() {
       }
       if (todo.length) refit();
     }
-    task = null;
+    [task, calibrating] = [null, false];
     if (thorough && seen.length) { // the checks were known dots too; the score above was measured before they were used
       for (const [spot, obs] of seen) dots.push({ obs, target: toCm(at(spot)) });
       refit();
     }
-    result(errors);
+    result(errors, follow([...dots.map(({ obs, target }) => [obs, target]), ...seen.map(([spot, obs]) => [obs, toCm(at(spot))])]));
   } catch (e) {
     if (!(e instanceof Left)) throw e;
   }
@@ -500,10 +554,16 @@ async function measure(spot, label, seen) {
   return Math.hypot(point[0] - goal[0], point[1] - goal[1]);
 }
 
-/** How it went, in a sentence or two. */
-function result(errors) {
-  const again = ["Calibrate again", calibrate];
+/** How it went, in a sentence or two. followed: from follow(). */
+function result(errors, followed) {
+  const again = ["Calibrate again", () => calibrate()];
   if (!errors.size) return showPanel("The camera lost your eyes.", "More light on your face will help.", [again]);
+  if (followed < FOLLOWED) {
+    forget(); // looks that mean nothing must not press buttons
+    showPanel("Your eyes didn't follow the dots.", "The camera saw your eyes, but they did not move along with the dot, so the page can't tell where you are looking.", [again, byHand],
+      { steps: ["Look straight at each blue dot until it moves on.", "Put more light on your face, and keep reflections off glasses.", "Sit still, about an arm's length from the screen."] });
+    return;
+  }
   const missed = mean([...errors.values()]), middle = toCm([W / 2, H / 2]);
   const guess = mean([...errors.keys()].map((spot) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
   const verdict = grade(missed, guess), how = `On the last dots, it missed by about ${missed.toFixed(1)} cm.`;
@@ -630,6 +690,7 @@ function frame() {
   requestAnimationFrame(frame);
   if (sayUntil && now() > sayUntil) say("");
   revive();
+  checkSize();
   c.clearRect(0, 0, W, H);
   if (task) task.draw();
   else if (cursor) { // a small ring where the gaze is
@@ -644,7 +705,7 @@ function frame() {
 
 $("#stop").onclick = close;
 $("#test").onclick = test;
-$("#again").onclick = calibrate;
+$("#again").onclick = () => calibrate();
 $("#recenter").onclick = recenter;
 $("#blink").onclick = () => {
   blinking = !blinking;
@@ -662,12 +723,6 @@ document.addEventListener("fullscreenchange", () => {
 new ResizeObserver(() => {
   const { width, height } = stage.getBoundingClientRect();
   if (!mode || (Math.abs(width - W) < 1 && Math.abs(height - H) < 1)) return;
-  // A phone's address bar changes only the height, at the bottom, and that moves nothing.
-  const moved = Math.abs(width - W) > 1 || Math.abs(height - H) > 120;
+  changedAt = now();
   measureStage();
-  if (mode === "camera" && calibratedSize && moved) {
-    task?.stop();
-    [task, calibration, tracker, calibratedSize] = [null, null, null, null];
-    showPanel("The window changed size.", "The calibration only fits the size it was made for.", [["Calibrate again", calibrate]]);
-  }
 }).observe(stage);

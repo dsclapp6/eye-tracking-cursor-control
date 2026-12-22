@@ -29,6 +29,7 @@
     <div class="stage pair">
       <figure>
         <div class="screen" id="screen"><canvas class="over" id="map"></canvas></div>
+        <p id="story"></p>
         <figcaption>
           <span class="key true">Dot they looked at</span><span class="key seen">Where Eye Cursor says they looked</span>
           <label><input type="checkbox" id="all"> <span id="all-of">All 14 answers</span></label>
@@ -43,7 +44,7 @@
     <dl class="facts" id="facts">
       <div><dt id="miss-of">This look</dt><dd id="miss"></dd></div>
       <div><dt id="usual-of">The right button in this clip</dt><dd id="usual"></dd></div>
-      <div><dt id="right-of">Looks left out</dt><dd id="right"></dd></div>
+      <div><dt id="right-of">The right button for all eight people</dt><dd id="right"></dd></div>
     </dl>
     <p class="about" id="about"></p>
     <div class="own">
@@ -83,13 +84,13 @@
 
   <section id="results" class="wrap">
     <h2>How well it works</h2>
+    <p class="lead">It typically misses by <strong>2.4 cm</strong>. That comes from webcam photos of 13 people, each after looking at 50 dots. The long calibration has 59.</p>
     <div class="scroll"><table>
-      <tr><th>Test on webcam photos with known answers</th><th>Typical miss</th></tr>
-      <tr><td>13 people, after looking at 50 dots</td><td>2.4 cm</td></tr>
-      <tr><td>The four of them who wear glasses</td><td>2.6 cm</td></tr>
-      <tr><td>After a quick calibration with 9 dots</td><td>4.2 cm</td></tr>
-      <tr><td>After the head moved more than 4 cm, with some moving during calibration</td><td>2.8 cm</td></tr>
-      <tr><td>The eight people the clips come from, all 21 dots and five head positions</td><td>1.7 cm on a 32 cm wide screen</td></tr>
+      <tr><th>When something changes</th><th>Typical miss</th></tr>
+      <tr><td>Only 9 dots, as in the quick calibration. It has less to learn from.</td><td>4.2 cm</td></tr>
+      <tr><td>The head moves more than 4 cm afterward</td><td>2.8 cm</td></tr>
+      <tr><td>Only the four people with glasses</td><td>2.6 cm</td></tr>
+      <tr><td>The eight people in the demo. Their photos are easier: one sitting, and 100 of them to learn from.</td><td>1.7 cm</td></tr>
       <tr><td>Always guessing the middle of the screen, for comparison</td><td>9 cm</td></tr>
     </table></div>
     <ul class="plain">
@@ -123,7 +124,7 @@
   </div>
   <div class="panel" id="panel" tabindex="-1" aria-labelledby="panel-title"></div>
   <div class="board" id="board" hidden>
-    <p class="out" role="status"></p>
+    <div class="message"><p class="out" role="status"></p><button class="btn wipe" type="button">Clear</button></div>
     <p class="mute" hidden>This browser has no voice of its own, so the words only appear here.</p>
     <div class="keys"></div>
   </div>

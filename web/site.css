@@ -3,7 +3,7 @@
 
 /* the demo: the screen, and small beside it the face that looked at it */
 .picks { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem var(--gap); margin-bottom: 1rem; }
-.pair { display: grid; grid-template-columns: minmax(0, calc((100vh - 22rem) * 16 / 9)) minmax(13rem, 1fr); gap: var(--gap); padding: 1rem; align-items: center; }
+.pair { display: grid; grid-template-columns: minmax(0, calc((100vh - 24.5rem) * 16 / 9)) minmax(13rem, 1fr); gap: var(--gap); padding: 1rem; align-items: center; }
 .pair figure { margin: 0; display: grid; gap: .5rem; min-width: 0; }
 .pair .face { max-width: 15rem; margin-inline: auto; }
 .face video { width: 100%; height: auto; aspect-ratio: 4 / 5; background: #fff; border: 1px solid #aeb4b6; }
@@ -16,6 +16,9 @@
 .true::before { border: 3px solid var(--true); }
 .seen::before { background: var(--seen); }
 #map { cursor: pointer; }
+#story { font-size: .9375rem; line-height: 1.4; min-height: 1.4em; max-width: none; margin: 0; }
+.pair { scroll-margin-top: 8rem; }
+#results .lead { margin-bottom: 1.5rem; }
 .about { margin-top: 1.25rem; color: var(--soft); }
 .row { display: flex; flex-wrap: wrap; gap: .75rem; }
 .own { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: center; gap: 1.5rem var(--gap); margin-top: 2.5rem; padding-top: 2rem; border-top: 1px solid var(--line); }
@@ -53,10 +56,12 @@
 .panel .btn { min-height: 6rem; min-width: min(100%, 16rem); font-size: 1.125rem; }
 .panel ol { margin: 0; padding-left: 1.25rem; display: grid; gap: .5rem; }
 .panel .facts dd { font-size: 1.125rem; }
-.panel .btn.aim, .keys .aim { background: linear-gradient(90deg, color-mix(in oklab, var(--accent), #fff 70%) calc(100% * var(--part, 0)), #fff 0); color: var(--ink); outline: 4px solid var(--accent); outline-offset: -4px; }
+.panel .btn.aim, .keys .aim, .wipe.aim { background: linear-gradient(90deg, color-mix(in oklab, var(--accent), #fff 70%) calc(100% * var(--part, 0)), #fff 0); color: var(--ink); outline: 4px solid var(--accent); outline-offset: -4px; }
 
 .board { display: grid; grid-template-rows: auto auto 1fr; padding: 0 1rem 1rem; min-height: 0; }
-.board .out { font-size: clamp(1.5rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.2; padding-block: .75rem; max-width: none; min-height: 1.2em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message { display: flex; align-items: center; gap: 1rem; padding-block: .75rem; }
+.message .wipe { flex: none; min-width: 10rem; min-height: 5rem; font-size: 1.125rem; }
+.board .out { font-size: clamp(1.5rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.2; flex: 1; min-width: 0; max-width: none; min-height: 1.2em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .board .out.empty { color: var(--soft); font-weight: 400; }
 .board .mute { font-size: .9375rem; color: var(--soft); padding-bottom: .5rem; }
 .keys { grid-row: 3; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; gap: .5rem; min-height: 0; }
@@ -80,4 +85,6 @@
   #tools { gap: .35rem; }
   #tools .btn { padding: 0 .4rem; font-size: .75rem; }
   .board { padding: 0 .5rem .5rem; }
+  #story { min-height: 4.2em; }
+  .message .wipe { min-width: 6.5rem; min-height: 4rem; }
 }
