@@ -147,9 +147,9 @@ For a while each press also taught the calibration a little, the idea the Mac ap
 
 The website also forgot everything when you left, so every visit cost another two minutes. Now your browser keeps the last calibration, as numbers only, and one dot fits it to how you sit today, as in the Mac app. If the dot is off by more than 5 cm, the page asks you to calibrate again.
 
-### The website with glasses, on a lap
+### Reflections, movement and no more zoom
 
-Next I worked on two harder and very ordinary cases: glasses, and a laptop that moves because it is on a lap. That version was not good enough for either, and its close-ups kept zooming in, which was tiring.
+Next I worked on two harder cases that the public photos and the simulator both cover: reflections on lenses, and a screen that moves. I also took out the close-ups, which zoomed in before every press.
 
 **The zoom had to go.** Without it, and with nothing else changed, simulated people pressed the wrong button 27% to 48% of the time instead of 5% to 22%. Three things could replace it:
 
@@ -193,6 +193,6 @@ The photos turned out to be mirror images. Writing in one of them read backwards
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.
 - Real clicks, and the pull onto buttons, in real apps. They need permissions only the Mac's owner can give.
-- The website with a live camera, with glasses and with the laptop on a lap. Until it works there, it is not done.
+- The website with a live camera, in poor light, with reflections and with a screen that moves.
 - Someone who needs a board like this should say what is wrong with it. No one who does has seen it yet.
 - If the website's calibration holds up, move it into the Mac app.
