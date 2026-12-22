@@ -183,6 +183,12 @@ The photos turned out to be mirror images. Writing in one of them read backwards
 
 **The face that was never found.** Now and then the camera version said it could not see a face that was plainly there, and never recovered. MediaPipe reads each picture through the graphics chip. When the browser takes that away, every answer after it is "no face", with no error. I could cause the same thing by taking it away on purpose. The page now notices and starts a new face finder. It also does that whenever no face turns up for a few seconds, in case there are other causes.
 
+**The window changed size.** Someone testing the page never got past the calibration: it stopped at "The window changed size", twice. A calibration only fits one window size, so I had thrown it away at any change, and a full-screen animation that ends late is a change. Now the dots wait until the size has held still for half a second. A change that lasts under a second only pauses them, and a longer one starts them again by itself. A finished calibration is kept, and returns if the old size does.
+
+**Eyes that ignore the dots.** The same test used a video of a face that never looked at the dots, and the page blamed the light. Now it compares the dots with where the eyes point before any calibration. On photos of four people who did look, the two agree closely side to side (correlation 0.85 to 0.99). Below 0.6 the page says that the eyes didn't follow the dots, and lets nothing be pressed by looking.
+
+**No way to start over.** Clear was hidden two screens deep. It now sits beside the message, on every screen. My first version was too low: a simulated person aiming at it pressed the letters below instead. It is taller now, and since eyes slip, it turns into Undo after a press.
+
 ## What it taught
 
 - A coarse measurement can still be useful if the thing around it changes. Enlarging the picture did far more than any filter.

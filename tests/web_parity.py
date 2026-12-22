@@ -21,7 +21,7 @@ from eye_cursor.tracking import Tracker
 
 SCRIPT = """
 import fs from "node:fs";
-import { observe, Calibration, cut, describe, grade } from "./gaze.js";
+import { observe, Calibration, cut, describe, follow, FOLLOWED, grade } from "./gaze.js";
 import { Press, Tracker } from "./pointer.js";
 const data = JSON.parse(fs.readFileSync(0)), keys = ["ex", "ey", "d", "ox", "oy", "fx", "fy", "ear"];
 // two keys side by side: resting at x presses which, and after how long?
@@ -41,11 +41,13 @@ extra.forEach(([o, target]) => fit.learn([o], target, .3));
 const half = structuredClone(extra[0][0]), none = structuredClone(half);
 half.eyes[0].covered = none.eyes[0].covered = none.eyes[1].covered = .9;
 // an eye that is dark in the middle, and the same eye with a bright patch over the iris
+const looks = (turn) => [-12, 9, 0, 14, -5, -14, 6, 12, -9].map((x, i) => [[{ ex: 1, d: 55, ox: turn * x / 55, fx: .02 * (-1) ** i }], [x, -10]]);
 const iris = Array.from({ length: 48 * 28 }, (_, i) => (Math.hypot(i % 48 - 24, Math.floor(i / 48) - 14) < 6 ? 30 : 120 + i % 48));
 const lit = iris.map((v, i) => (Math.abs(i % 48 - 24) < 5 && Math.abs(Math.floor(i / 48) - 14) < 5 ? 250 : v));
 const [p, q, r, u, x, y] = cut(Object.assign([], { 33: [100, 200], 133: [160, 230] }), 0), moved = ([a, b]) => [p * a + r * b + x, q * a + u * b + y];
 console.log(JSON.stringify({
   grades: [[2.9, 2.9], [2.2, 2.9], [1.4, 2.9], [.6, 2.9], [6.7, 8], [5.2, 9], [4.5, 9.1], [2, 8]].map((g) => grade(...g)),
+  followed: [1, .5, 0, -1].map((turn) => follow(looks(turn)) >= FOLLOWED),
   presses: [() => 650, () => 790, (i) => (i < 25 ? 790 : 815), (i) => (i < 15 ? 650 : 950)].map(press),
   faces: data.faces.map(({ points, pose, w, h }) => { const o = observe(points, pose, w, h); return keys.map((k) => o[k]); }),
   before, after: fit.each(extra[0][0]), half: fit.each(half), halfPoint: fit.point(half), none: fit.point(none),
@@ -152,6 +154,8 @@ def main():
     same("observe", seen, js["faces"])
     # a phone and then a laptop: eyes that never move must not be praised because the screen is small
     assert js["grades"] == ["useless", "rough", "normal", "good", "useless", "rough", "normal", "good"], js["grades"]
+    # eyes that turn with the dots, turn half as far, stay still, and turn the other way
+    assert js["followed"] == [True, True, False, False], js["followed"]
     # resting on a key, near its edge, slipping a little onto the next one, and really moving to it
     slow = [1, 1, None, 1.5]
     assert [k for k, _ in js["presses"]] == ["a", "a", "b", "b"], js["presses"]

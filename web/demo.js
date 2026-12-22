@@ -78,8 +78,8 @@ function draw(t) {
 /** What happened in one look, in words. */
 function story({ dot, answer, miss }) {
   const [x, y] = DOTS[dot], right = (answer[0] - x) * WIDE, down = (answer[1] - y) * HIGH, near = Math.max(Math.abs(right), Math.abs(down)) / 2;
-  const ways = [Math.abs(down) > near && (down > 0 ? "lower" : "higher"), Math.abs(right) > near && `to the ${right > 0 ? "right" : "left"}`].filter(Boolean).join(" and ");
-  const landed = `The answer landed ${off(miss)} ${ways}`;
+  const ways = [Math.abs(down) > near && (down > 0 ? "down" : "up"), Math.abs(right) > near && (right > 0 ? "right" : "left")].filter(Boolean).join(" and ");
+  const landed = `The answer landed ${off(miss)} ${/^(left|right)/.test(ways) ? "to the " : ""}${ways}`;
   if (!board) return `They looked at the ringed dot. ${landed}.`;
   if (EDGE(dot)) return "This dot lies between two rows of buttons, so this look doesn't count.";
   const edge = Math.min(Math.abs(x - 1 / 3), Math.abs(x - 2 / 3)) * WIDE < 1.5;
