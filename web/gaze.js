@@ -4,8 +4,8 @@
 
 // landmark numbers: iris center, two eye corners, upper lid, lower lid
 export const EYES = [[468, 33, 133, 159, 145], [473, 263, 362, 386, 374]];
-export const EYE_W = 48, EYE_H = 28; // a cut-out eye, in pixels
-const PIC = 12 * 7;
+export const EYE_W = 48, EYE_H = 27; // a cut-out eye, in pixels
+const SQUARE = 3, ACROSS = EYE_W / SQUARE, PIC = ACROSS * EYE_H / SQUARE; // the eye as 16 x 9 squares
 const MP_HALF_FOV = 31.5 * Math.PI / 180, CAMERA_HFOV = 65 * Math.PI / 180;
 
 export const median = (values) => {
@@ -22,15 +22,15 @@ export function cut(points, e) {
   return [a, -b, b, a, EYE_W / 2 - a * x - b * y, EYE_H / 2 + b * x - a * y];
 }
 
-/** gray: a cut-out eye, 48 x 28 brightness values. iris: its place in there.
- *  pic: the eye as 12 x 7 ranks, darkest to brightest, so that light and glare change it little.
+/** gray: a cut-out eye, 48 x 27 brightness values. iris: its place in there.
+ *  pic: the eye as 16 x 9 ranks, darkest to brightest, so that light and glare change it little.
  *  covered: how much of the iris is brighter than most of the eye. An iris is dark, so that is a reflection. */
 export function describe(gray, iris) {
   const small = new Array(PIC).fill(0), order = [...gray].sort((a, b) => a - b), bright = order[Math.floor(.6 * gray.length)];
   let disc = 0, lit = 0, light = 0;
   gray.forEach((v, i) => {
     const x = i % EYE_W, y = Math.floor(i / EYE_W);
-    small[Math.floor(y / 4) * 12 + Math.floor(x / 4)] += v;
+    small[Math.floor(y / SQUARE) * ACROSS + Math.floor(x / SQUARE)] += v;
     light += v / gray.length;
     if ((x - iris[0]) ** 2 + (y - iris[1]) ** 2 > 30) return;
     disc++;
@@ -150,6 +150,9 @@ export class Calibration {
     const short = (list) => Array.from(list, (v) => +v.toPrecision(6));
     return this.sums.map(({ A, b }) => ({ A: short(A.filter((_, i) => i % N <= Math.floor(i / N))), b: b.map(short) }));
   }
+
+  /** Can this calibration go on from `saved`? Not when the eye was cut into other squares then. */
+  static fits = (saved) => saved?.length === EYES.length && saved.every(({ A }) => A.length === N * (N + 1) / 2);
 
   /** Start from an earlier calibration, counted for `trust` of what it was. */
   resume(saved, trust = .25) {

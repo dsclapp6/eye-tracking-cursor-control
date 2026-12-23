@@ -31,14 +31,14 @@ The website has its own calibration: one model per eye, which also sees a tiny p
 
 | Typical miss | Before | Now | Glasses (4), before | Now | No glasses (9), before | Now |
 |---|---|---|---|---|---|---|
-| 9 dots | 4.8 cm | 4.2 cm | 4.7 cm | 4.4 cm | 4.8 cm | 4.1 cm |
-| **50 dots** | **3.2 cm** | **2.4 cm** | **3.3 cm** | **2.6 cm** | **3.2 cm** | **2.3 cm** |
-| Head moved over 4 cm since 60 dots | 5.4 cm | 4.0 cm | 5.1 cm | 4.2 cm | 5.5 cm | 3.9 cm |
-| The same, 20 of the 60 while leaning about | 3.7 cm | 2.8 cm | 3.5 cm | 2.9 cm | 3.7 cm | 2.7 cm |
-| One sitting, in time order | 5.4 cm | 4.5 cm | 4.8 cm | 4.2 cm | 5.7 cm | 4.7 cm |
-| The same, learning from every third look | | 2.7 cm | | 2.9 cm | | 2.6 cm |
+| 9 dots | 4.8 cm | 4.1 cm | 4.7 cm | 4.3 cm | 4.8 cm | 4.1 cm |
+| **50 dots** | **3.2 cm** | **2.3 cm** | **3.3 cm** | **2.5 cm** | **3.2 cm** | **2.2 cm** |
+| Head moved over 4 cm since 60 dots | 5.4 cm | 3.9 cm | 5.1 cm | 4.0 cm | 5.5 cm | 3.8 cm |
+| The same, 20 of the 60 while leaning about | 3.7 cm | 2.7 cm | 3.5 cm | 2.8 cm | 3.7 cm | 2.6 cm |
+| One sitting, in time order | 5.4 cm | 4.4 cm | 4.8 cm | 4.2 cm | 5.7 cm | 4.5 cm |
+| The same, learning from every third look | | 2.6 cm | | 2.8 cm | | 2.5 cm |
 | Another day, 9 dots | 4.1 cm | 3.7 cm | 4.1 cm | 3.7 cm | 4.1 cm | 3.7 cm |
-| The same, on top of last time's 50 | | 2.8 cm | | 2.8 cm | | 2.7 cm |
+| The same, on top of last time's 50 | | 2.7 cm | | 2.8 cm | | 2.7 cm |
 
 Read these with care:
 
@@ -52,21 +52,23 @@ A second public collection has eight people, each looking at 21 dots from five h
 
 | Person | Typical miss | The nearest dot was the right one | The right button |
 |---|---|---|---|---|
-| 1 | 5.3% | 86% | 63 of 70 |
-| 2 | 6.5% | 69% | 64 of 70 |
-| 3 | 5.2% | 90% | 68 of 70 |
-| 4, glasses | 4.7% | 90% | 63 of 70 |
-| 5 | 4.3% | 93% | 66 of 70 |
-| 6 | 4.7% | 81% | 58 of 70 |
-| 7 | 7.5% | 66% | 62 of 70 |
-| 8 | 5.1% | 88% | 65 of 70 |
-| **Average** | **5.4% (1.7 cm)** | **83%** | **509 of 560 (91%)** |
+| 1 | 5.5% | 87% | 63 of 70 |
+| 2 | 6.4% | 66% | 63 of 70 |
+| 3 | 4.8% | 91% | 68 of 70 |
+| 4, glasses | 4.2% | 90% | 63 of 70 |
+| 5 | 4.2% | 91% | 66 of 70 |
+| 6 | 4.7% | 82% | 59 of 70 |
+| 7 | 6.7% | 69% | 64 of 70 |
+| 8 | 4.2% | 89% | 69 of 70 |
+| **Average** | **5.1% (1.6 cm)** | **83%** | **515 of 560 (92%)** |
 
 This is easier than the photos above: they were all taken in one session, with more of them for the calibration.
 
 "The right button" puts the talking board's six buttons over the whole screen, three by two, and asks whether the answer lands on the same one as the dot. The middle row of dots lies on the edge between buttons, so its 35 looks per person are left out. Each answer comes from one photo; the live version averages many, and the person can see the cursor and correct it.
 
-One square button around each dot would have caught 49% of the 840 looks at 3 cm wide, 70% at 4 cm, 88% at 6 cm and 95% at 8 cm.
+The eye pictures are made of 3-pixel squares, 16 by 9 of them. Until December 23, 2026 they were 4-pixel squares, 12 by 7. The smaller ones brought the average here from 5.4% to 5.1%, and the 50-dot result above from 2.4 to 2.3 cm. Squares of 2 pixels gained almost nothing more.
+
+One square button around each dot would have caught 52% of the 840 looks at 3 cm wide, 72% at 4 cm, 89% at 6 cm and 95% at 8 cm.
 
 ## Pressing by closing the eyes
 

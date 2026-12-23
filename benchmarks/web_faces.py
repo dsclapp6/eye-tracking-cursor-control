@@ -30,7 +30,7 @@ import { Calibration, EYES, observe } from "./gaze.js";
 const { points, pose, size, scale, target, jobs } = JSON.parse(fs.readFileSync("data.json")), eyes = fs.readFileSync("eyes.bin"), made = new Map();
 const see = (i) => {
   if (!made.has(i)) {
-    const all = [], cut = (e) => eyes.subarray((2 * i + e) * 1344, (2 * i + e + 1) * 1344);
+    const all = [], cut = (e) => eyes.subarray((2 * i + e) * 1296, (2 * i + e + 1) * 1296);
     EYES.flat().forEach((k, n) => { all[k] = points[i][n]; });
     const o = observe(all, pose[i], ...size[i], [cut(0), cut(1)]);
     made.set(i, { ...o, d: o.d * scale[i] });
@@ -60,7 +60,7 @@ def look(frame):
     for a, b in ((33, 133), (362, 263)):
         (dx, dy), (x, y) = p[b] - p[a], (p[a] + p[b]) / 2
         c, s = 36 * np.array([dx, dy]) / (dx * dx + dy * dy)
-        eyes.append(cv2.warpAffine(gray, np.array([[c, s, 24 - c * x - s * y], [-s, c, 14 + s * x - c * y]]), (48, 28),
+        eyes.append(cv2.warpAffine(gray, np.array([[c, s, 24 - c * x - s * y], [-s, c, 13.5 + s * x - c * y]]), (48, 27),
                                    flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE))
     return p, found.facial_transformation_matrixes[0], np.array([w, h]), np.array(eyes)
 
@@ -72,7 +72,7 @@ def measure(path):
 
 
 def load(folder):
-    cache = folder / "web_measurements.npz"
+    cache = folder / "web_measurements_27.npz"
     if not cache.exists():
         paths, rows = real_faces.photos(folder)
         with Pool(real_faces.WORKERS, real_faces.load_model) as pool:

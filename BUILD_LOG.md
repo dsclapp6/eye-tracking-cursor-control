@@ -165,6 +165,10 @@ The moths are the opening now. The wood is there when the page loads, and the li
 
 Now it combines the gap with MediaPipe's own blink score, freezes the cursor as soon as the lids start down, and presses while the eyes are still shut, with a short sound. It catches 117 of 124.
 
+**Smaller squares.** Each eye is shrunk to a grid of gray squares before the calibration sees it. I made the squares a quarter smaller, so 84 became 144. The typical miss went from 5.4% to 5.1% of the screen's width for one group of eight people, and from 2.4 to 2.3 cm for another of 13. Halving the squares added almost nothing, because a webcam eye has little more detail to give.
+
+Trusting those pictures twice as much looked even better on the eight people: 4.8%. On the 13 it made the hard cases worse, such as a head that has moved, so I left it out.
+
 ## What it taught
 
 - A coarse measurement can still be useful if the thing around it changes. A wide light or a big button did far more than any filter.

@@ -19,7 +19,7 @@ It misses by a few centimeters, so the light is wide and the buttons are big. Th
 
 | Find the face | Measure each eye | Learn from known dots |
 |---|---|---|
-| ![A portrait with small points all over the face](web/steps/face.jpg) | ![Both eyes close up, and each eye as 84 squares](web/steps/eyes.jpg) | ![Gray first guesses joined to blue corrected answers near the dots](web/steps/learn.jpg) |
+| ![A portrait with small points all over the face](web/steps/face.jpg) | ![Both eyes close up, and each eye as 144 squares](web/steps/eyes.jpg) | ![Gray first guesses joined to blue corrected answers near the dots](web/steps/learn.jpg) |
 
 These pictures show the website's version of the first two steps, on a NASA portrait. On the right, from one person's webcam photos, gray is the first guess and blue the answer after calibration.
 
@@ -83,7 +83,7 @@ macOS will ask for permissions on behalf of Terminal. They are in System Setting
 |---|---|
 | The app finding the gaze point, on real webcam photos of 15 people | Typical miss 4.5 cm (4.3°) |
 | The best standard method on the same photos | Typical miss 6.1 cm |
-| The website, on photos of 13 of those people, after 50 dots | Typical miss 2.4 cm |
+| The website, on photos of 13 of those people, after 50 dots | Typical miss 2.3 cm |
 | Pressing on the website by closing your eyes, on 124 real blinks held for 0.8 to 2 seconds | 117 pressed exactly once |
 | A live person using the app | Not measured yet. Key 5 in the app does it |
 | Real clicks in real apps | Not tested yet. Needs permissions only the Mac's owner can give |
@@ -108,7 +108,7 @@ The first two results use nine calibration photos. The [full results](docs/resul
 - **It says what is wrong,** such as a reflection, too little light or a shaking screen, but only when it is.
 - **Test** shows, in one minute, how far it misses for you, whether that grows, and how each eye does. The numbers stay on your screen.
 
-On real photos its typical miss after 50 looks is 2.4 cm, and 2.6 for the four people with glasses.
+On real photos its typical miss after 50 looks is 2.3 cm, and 2.5 for the four people with glasses.
 
 ```bash
 python3 -m http.server 8000 --directory web

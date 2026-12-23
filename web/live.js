@@ -16,7 +16,7 @@ const css = (name) => getComputedStyle(stage).getPropertyValue(name).trim();
 const NINE = [.08, .5, .92].flatMap((y) => [.06, .5, .94].map((x) => [x, y])), ORDER = [4, 0, 8, 2, 6, 1, 7, 3, 5];
 const TEST = [[.25, .25], [.75, .3], [.5, .55], [.28, .75], [.72, .75]];
 // Thorough: two rounds over 25 dots, edges and corners included. On real photos of 13 people, 9 dots missed by
-// 4.2 cm and 50 by 2.4. After the head had moved, some leaning about during the dots cut the miss from 4.0 to 2.8.
+// 4.1 cm and 50 by 2.3. After the head had moved, some leaning about during the dots cut the miss from 3.9 to 2.7.
 const GRID = [.06, .28, .5, .72, .94].flatMap((y) => [.04, .27, .5, .73, .96].map((x) => [x, y]));
 // then one dot in each part of the screen, between the grid's dots, to find where it still misses
 const CHECK = [[.15, .16], [.5, .16], [.85, .16], [.15, .5], [.5, .39], [.85, .5], [.15, .84], [.5, .84], [.85, .84]];
@@ -492,7 +492,7 @@ async function begin(full) {
 function lastTime() {
   try {
     const { sums, size } = JSON.parse(localStorage.getItem("eyes"));
-    return size.every((v, i) => Math.abs(v - [W, H][i]) < 2) ? sums : null;
+    return Calibration.fits(sums) && size.every((v, i) => Math.abs(v - [W, H][i]) < 2) ? sums : null;
   } catch { return null; }
 }
 
