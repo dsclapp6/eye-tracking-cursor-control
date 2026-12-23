@@ -18,9 +18,10 @@ import cv2
 import numpy as np
 
 from benchmarks import real_faces
-from benchmarks.web_select import GRID, LAMPS
 from eye_cursor.gaze import EYES, Calibration, observe
 
+LAMPS = [(x, y) for y in (.08, .5, .92) for x in (.06, .5, .94)]
+GRID = [(x, y) for y in (.06, .28, .5, .72, .94) for x in (.04, .27, .5, .73, .96)]
 GLASSES = {1, 4, 7, 9, 10}  # seen in the photos
 POINTS = [i for eye in EYES for i in eye]
 SCRIPT = """

@@ -16,9 +16,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from benchmarks.compare import PlainRidge, Polynomial
 from eye_cursor.face import MODEL, deny_network
-from eye_cursor.gaze import CAMERA_HFOV, Calibration, Obs, degrees, observe
+from eye_cursor.gaze import CAMERA_HFOV, Calibration, Obs, basis, degrees, observe
 from eye_cursor.modes import CAL_DOTS
 
 WORKERS, REPEATS = 4, 5
@@ -46,6 +45,34 @@ class Middle:
 
     def __call__(self, o):
         return self.guess
+
+
+class Polynomial:
+    """The textbook method: least squares on iris offset and its squares, no geometry."""
+
+    def __init__(self, obs, targets, groups):
+        self.W = np.linalg.lstsq(np.array([self.terms(o) for o in obs]), np.asarray(targets), rcond=None)[0]
+
+    def terms(self, o):
+        return [1, o.ox, o.oy, o.ox ** 2, o.oy ** 2, o.ox * o.oy]
+
+    def __call__(self, o):
+        return self.terms(o) @ self.W
+
+
+class PlainRidge(Polynomial):
+    """Ridge regression on the same measurements as ours, pulled towards zero instead of the eye geometry."""
+
+    def __init__(self, obs, targets, groups, lam=.1):
+        A = np.array([basis(o) for o in obs])
+        self.scale = A[:, 1:].std(0) + 1e-9
+        B = np.c_[np.ones(len(A)), A[:, 1:] / self.scale]
+        penalty = lam * len(A) * np.eye(B.shape[1]) / 10
+        penalty[0, 0] = 0
+        self.W = np.linalg.solve(B.T @ B + penalty, B.T @ np.asarray(targets))
+
+    def terms(self, o):
+        return np.r_[1, basis(o)[1:] / self.scale]
 
 
 def load_model():

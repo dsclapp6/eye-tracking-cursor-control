@@ -99,7 +99,7 @@ function solve(A, sides) {
 export class Calibration {
   constructor() {
     this.sums = EYES.map(() => ({ A: Float64Array.from({ length: N * N }, (_, i) => (i % (N + 1) ? 0 : PULL)), b: [new Array(N).fill(0), new Array(N).fill(0)] }));
-    [this.noise, this.ear] = [.8, .3];
+    [this.noise, this.ear, this.lids] = [.8, .3, .2];
   }
 
   /** obs: measurements while looking at target ([x, y] in cm). weight: 1 for a calibration dot. */
@@ -136,7 +136,8 @@ export class Calibration {
   /** dots: [{ obs, target }]. Learn them all, how open the eyes are, and how much the gaze jitters. */
   fit(dots) {
     for (const { obs, target, weight } of dots) this.learn(obs, target, weight);
-    this.ear = median(dots.flatMap(({ obs }) => obs.map((o) => o.ear)));
+    const all = dots.flatMap(({ obs }) => obs);
+    [this.ear, this.lids] = [median(all.map((o) => o.ear)), median(all.map((o) => o.lids ?? .2))];
     const wobble = dots.map(({ obs }) => {
       const at = obs.map((o) => this.point(o)).filter(Boolean), m = at.length && median2(at);
       return at.length > 1 ? median(at.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1]))) : null;

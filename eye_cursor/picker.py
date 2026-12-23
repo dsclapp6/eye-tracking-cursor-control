@@ -25,7 +25,7 @@ class Picker:
     error shrinks ZOOM times. Nothing is clicked by the first signal, which also absorbs accidental ones.
     Looking near an edge slides the view that way, so a target that missed the close-up can still be reached.
     """
-    ZOOM = 6  # chosen together with SLIDE in benchmarks/compare.py
+    ZOOM = 6  # chosen together with SLIDE
     TIMEOUT = 8  # s
     REACH = 22   # screen points; how far a button pulls on the aim
     EDGE, SLIDE = .2, .6  # sliding starts this close to an edge, and speeds up to this many views per second

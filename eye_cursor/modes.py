@@ -43,7 +43,7 @@ def heat_overlay(image, seconds, sigma):
 
 
 class App:
-    """Runs the modes. `sense` and `system` (normally the mac module) are passed in so tests can simulate them."""
+    """Runs the modes. `sense` and `system` (normally the mac module) are passed in so tests can replace them."""
 
     def __init__(self, sense, system, distance=None, image=None):
         self.sense, self.system = sense, system

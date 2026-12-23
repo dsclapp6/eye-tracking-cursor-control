@@ -1,5 +1,5 @@
 // Turn jittery gaze points into a steady pointer, deliberate blinks and presses.
-// The steadying and the blinks follow eye_cursor/tracking.py; tests/web_parity.py compares them.
+// The steadying follows eye_cursor/tracking.py, and tests/web_parity.py compares them. The blinks are the website's own.
 import { median, median2 } from "./gaze.js";
 
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -39,76 +39,82 @@ export class Fixation {
   }
 }
 
-/** Tells a deliberate blink from an ordinary one by how long the eyes stay shut. */
-export class Blink {
-  constructor(usual) {
-    this.open = new Array(30).fill(usual); // kept when the face is lost, so narrow eyes are never locked out
+const SHUT = .45, OPEN = .3, CLOSING = .22; // how shut the lids are, from 0 (as usual) to about 1
+const LONG = .6; // s; ordinary blinks are far shorter
+
+/** How shut are the eyes? Two measures together, each against what is usual for this person: the gap between the lids,
+ *  and how sure MediaPipe is of a blink. In real blinks the gap alone fell to a tenth for some and a half for others. */
+export class Lids {
+  constructor(ear, lids = 0) {
+    this.usual = new Array(30).fill([ear, lids]); // kept when the face is lost, so narrow eyes are never locked out
     this.reset();
   }
 
-  reset() { this.since = this.half = null; }
-  get closed() { return this.since !== null; }
+  /** since: when the eyes shut. closing: when the lids began to come down. half: since when they are half lowered. */
+  reset() { this.since = this.closing = this.half = null; }
 
-  /** Seconds the eyes were shut, on the frame they reopen; otherwise 0. */
-  next(ear, t) {
-    const base = median(this.open), shut = ear < base * .5;
-    if (shut || (this.closed && ear < base * .7)) {
-      this.since ??= t;
-      this.half = shut ? null : this.half ?? t;
-      if (shut || t - this.half < 2) return 0; // lids half lowered for 2 s are how the person looks now
-    }
-    const held = this.closed ? t - this.since : 0;
-    this.reset();
-    this.open = [...this.open, ear].slice(-150);
-    return held;
+  next({ ear, lids }, t) {
+    const [gap, sure] = median2(this.usual), narrow = 1 - ear / gap;
+    const shut = lids === undefined ? narrow : (narrow + (lids - sure) / Math.max(.75 - sure, .2)) / 2;
+    this.closing = shut > CLOSING ? this.closing ?? t : null;
+    if (shut > SHUT) this.half = null;
+    else if (shut > OPEN) this.half ??= t;
+    // Lids half lowered for 2 s, or shut for 5, are how the person looks now.
+    if (this.since !== null && (t - this.since > 5 || (this.half !== null && t - this.half > 2))) this.usual = new Array(30).fill([ear, lids ?? 0]);
+    else if (shut > SHUT || (this.since !== null && shut > OPEN)) return void (this.since ??= t);
+    this.since = this.half = null;
+    this.usual = [...this.usual, [ear, lids ?? 0]].slice(-150);
   }
 }
 
 export const JOLT = 8; // cm/s: faster than a head sways, so the laptop was bumped
 
-/** Calibration, steadying and click detection, with one rule for blinks and for a lost face. */
+/** Calibration, steadying and blinks, with one rule for shut eyes and for a lost face. */
 export class Tracker {
   constructor(calibration) {
     this.calibration = calibration;
     this.steady = new Fixation(calibration.noise);
-    this.blink = new Blink(calibration.ear);
+    this.lids = new Lids(calibration.ear, calibration.lids);
     [this.at, this.calm] = [null, 0];
     this.reset();
   }
 
-  reset() { this.blink.reset(); this.restart(); }
+  reset() { this.lids.reset(); this.restart(); }
 
   restart() {
     this.steady.reset();
-    [this.history, this.anchor, this.reopened] = [[], null, -Infinity];
+    [this.history, this.anchor, this.pressed, this.reopened] = [[], null, false, -Infinity];
   }
 
-  /** Eye measurements or null -> { raw, point, blink, cancel }, or null without a trustworthy gaze. */
+  /** Eye measurements or null -> { raw, point, blink }, or null without a trustworthy gaze. blink: the eyes have just been
+   *  shut for long enough to mean it, and point is where they looked before. It comes while they are still shut. */
   next(o, t) {
     if (!o) return this.reset(), null;
-    const moved = this.at && far([o.ex, o.ey], this.at) / Math.max(t - this.at[2], .01);
+    const moved = this.at && far([o.ex, o.ey], this.at) / Math.max(t - this.at[2], .01), were = this.lids.since !== null;
     this.at = [o.ex, o.ey, t];
     if (moved > JOLT) this.calm = t + .2;
-    if (t < this.calm) return null;
-    const wasClosed = this.blink.closed, shut = this.blink.next(o.ear, t);
-    if (this.blink.closed) {
-      if (!wasClosed) this.anchor = this.history.filter(([s]) => s <= t - .1).at(-1)?.[1] ?? null;
-      return null;
+    this.lids.next(o, t);
+    const { since, closing } = this.lids;
+    if (since !== null) {
+      if (!were) {
+        const before = this.history.filter(([s]) => s <= (closing ?? t) - .05).slice(-10).map(([, p]) => p);
+        [this.anchor, this.pressed] = [before.length ? median2(before) : null, false];
+      }
+      if (this.pressed || !this.anchor || t - since < LONG) return null;
+      this.pressed = true;
+      return { raw: this.anchor, point: this.anchor, blink: true };
     }
-    if (wasClosed) {
-      const anchor = this.anchor;
+    if (were) {
       this.restart();
       this.reopened = t;
-      if (anchor && shut >= .3) { // click where they looked before blinking
-        return { raw: anchor, point: anchor, blink: shut <= 1, cancel: shut > 1 };
-      }
     }
-    if (t - this.reopened < .15) return null; // half-shut lids drag the iris estimate down
+    // Lids on their way down or up drag the iris along, so the cursor waits. Someone looking down keeps them low for longer.
+    if (t < this.calm || t - this.reopened < .15 || (closing !== null && t - closing < .3)) return null;
     const raw = this.calibration.point(o);
     if (!raw) return null;
     const point = this.steady.next(raw, t);
     this.history = [...this.history, [t, point]].slice(-30);
-    return { raw, point, blink: false, cancel: false };
+    return { raw, point, blink: false };
   }
 }
 

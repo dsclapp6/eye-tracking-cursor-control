@@ -2,7 +2,7 @@
 
   .venv/bin/python -m tests.web_parity
 
-The eye measurements, the steadying and the blinks must match the Python app. The website's calibration is its own,
+The eye measurements and the steadying must match the Python app. The website's calibration is its own,
 so it is checked against the same least-squares problem solved here in one go.
 """
 import json
@@ -15,14 +15,14 @@ from unittest import mock
 import numpy as np
 
 import eye_cursor.modes as modes
-from benchmarks.compare import PEOPLE, session
 from eye_cursor.gaze import Calibration, observe
-from eye_cursor.tracking import Tracker
+from eye_cursor.tracking import Fixation
+from tests.simulator import PEOPLE, session
 
 SCRIPT = """
 import fs from "node:fs";
 import { observe, Calibration, cut, describe, follow, FOLLOWED, grade } from "./gaze.js";
-import { Press, Tracker } from "./pointer.js";
+import { Fixation, Press, Tracker } from "./pointer.js";
 const data = JSON.parse(fs.readFileSync(0)), keys = ["ex", "ey", "d", "ox", "oy", "fx", "fy", "ear"];
 // two keys side by side: resting at x presses which, and after how long?
 const press = (x) => {
@@ -31,6 +31,17 @@ const press = (x) => {
     const g = hold.look(i / 30, [x(i), 600], keys);
     if (g.pressed) return [g.pressed, i / 30];
   }
+};
+// how many presses in 8 s, and did the cursor stay put while the eyes were shut?
+const blinks = (lids) => {
+  const tracker = new Tracker({ noise: .8, ear: lids(0).ear, lids: lids(0).lids, point: (o) => [0, o.lids > .5 ? -20 : -10] });
+  let count = 0, moved = false;
+  for (let t = 0; t < 8; t += 1 / 30) {
+    const g = tracker.next({ ex: 0, ey: 0, ...lids(t) }, t);
+    count += !!g?.blink;
+    moved ||= !!g && g.point[1] !== -10;
+  }
+  return [count, moved];
 };
 const { samples, extra, last } = data.model, fit = new Calibration(), old = new Calibration();
 last.forEach(([o, target]) => old.learn([o], target));
@@ -53,9 +64,12 @@ console.log(JSON.stringify({
   before, after: fit.each(extra[0][0]), half: fit.each(half), halfPoint: fit.point(half), none: fit.point(none),
   covered: [iris, lit].map((g) => describe(g, [24, 14]).covered), brighter: describe(iris.map((v) => 1.7 * v), [24, 14]).pic.map((v, i) => v - describe(iris, [24, 14]).pic[i]),
   corners: [moved([100, 200]), moved([160, 230])],
-  tracks: data.people.map(({ noise, ear, frames }) => {
-    const tracker = new Tracker({ noise, ear, point: (o) => o.raw });
-    return frames.map(([t, o]) => { const g = tracker.next(o, t); return g && [...g.raw, ...g.point, +g.blink, +g.cancel]; });
+  // narrow eyes shut for some seconds, whose gap only falls to 55%; then ordinary eyes that look down
+  shut: [.15, .8, 2.5].map((s) => blinks((t) => (t > 3 && t < 3 + s ? { ear: .11, lids: .65 } : { ear: .2, lids: .25 }))),
+  down: blinks((t) => (t > 3 && t < 6 ? { ear: .22, lids: .35 } : { ear: .3, lids: .1 })),
+  tracks: data.people.map(({ noise, frames }) => {
+    const steady = new Fixation(noise);
+    return frames.map(([t, raw]) => steady.next(raw, t));
   }) }));
 """
 
@@ -72,17 +86,8 @@ def same(name, a, b, tolerance=1e-6):
         assert abs(a - b) < tolerance, (name, a, b)
 
 
-def python_track(fit, frames):
-    """The Python answers to what SCRIPT computes."""
-    tracker, out = Tracker(fit), []
-    for t, o in frames:
-        g = tracker(o, t)
-        out.append(g and [*map(float, g.raw), *map(float, g.point), int(g.blink), int(g.cancel)])
-    return out
-
-
 def record(seed, traits):
-    """One simulated person: their calibration, then a minute of looking around, blinking and leaving."""
+    """Made-up measurements: a calibration, then a minute of looking around, blinking and leaving -> noise, gaze points."""
     app, person, _, (obs, targets, groups) = session(seed, **traits)
     rng, start, frames = np.random.default_rng(seed), person.t, []
     for i in range(1800):
@@ -93,7 +98,8 @@ def record(seed, traits):
         person.face, person.shut = not 900 < i < 930, i % 60 >= 60 - blink
         t, o, _ = person()
         frames.append((t - start, o))
-    return Calibration(obs, np.asarray(targets), np.asarray(groups)), frames
+    fit = Calibration(obs, np.asarray(targets), np.asarray(groups))
+    return fit.noise_cm, [(t, fit(o).tolist()) for t, o in frames if o]
 
 
 def ask_node(data):
@@ -149,8 +155,7 @@ def main():
     rng = np.random.default_rng(0)
     last, samples, extra = ([look_at(rng) for _ in range(n)] for n in (40, 9, 5))
     js = ask_node(dict(faces=faces, model=dict(last=last, samples=samples, extra=extra), people=[
-        dict(noise=fit.noise_cm, ear=fit.ear, frames=[(t, o and dict(ex=o.ex, ey=o.ey, ear=o.ear, raw=fit(o).tolist())) for t, o in frames])
-        for fit, frames in people]))
+        dict(noise=noise, frames=frames) for noise, frames in people]))
     same("observe", seen, js["faces"])
     # a phone and then a laptop: eyes that never move must not be praised because the screen is small
     assert js["grades"] == ["useless", "rough", "normal", "good", "useless", "rough", "normal", "good"], js["grades"]
@@ -170,13 +175,12 @@ def main():
     same("the same eye in brighter light", [0] * 84, js["brighter"])
     same("eye corners", [[6, 14], [42, 14]], js["corners"])
 
-    clicks = 0
-    for i, ((fit, frames), theirs) in enumerate(zip(people, js["tracks"])):
-        ours = python_track(fit, frames)
-        same(f"person {i}", ours, theirs, 1e-5)
-        clicks += sum(g is not None and g[4] for g in ours)
-    assert clicks > 10, clicks
-    print(f"ok  same eye measurements, cursor and {clicks} blinks on 6 simulated people; the calibration solves its equations")
+    assert js["shut"] == [[0, False], [1, False], [1, False]], js["shut"]
+    assert js["down"][0] == 0, js["down"]
+    for i, ((noise, frames), theirs) in enumerate(zip(people, js["tracks"])):
+        steady = Fixation(noise)
+        same(f"cursor {i}", [steady(np.array(p), t).tolist() for t, p in frames], theirs, 1e-5)
+    print("ok  same eye measurements and cursor as the app; shut eyes press once; the calibration solves its equations")
 
 
 if __name__ == "__main__":

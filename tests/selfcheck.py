@@ -19,7 +19,7 @@ from eye_cursor.gaze import Obs, degrees
 from eye_cursor.picker import Picker, snap
 from eye_cursor.tracking import Blink, Dwell, Fixation, Tracker
 
-from .simulator import DT, H, W, Mac, Window, calibrate, make
+from .simulator import DT, H, W, Mac, Window, calibrate, make, play
 
 
 def test_parts():
@@ -137,7 +137,7 @@ def test_accuracy():
         out.append(result["deg"])
         assert app.measured
     assert np.mean(out) < 2 and max(out) < 3, out
-    print(f"ok  calibrate and accuracy test on 4 simulated people: {np.mean(out):.1f} degrees")
+    print(f"ok  calibrate and accuracy test, 4 times: {np.mean(out):.1f} degrees")
 
     # a saved calibration survives a restart, and a touch-up repairs it after a change of seat
     again, _, _ = make(3)
@@ -205,7 +205,6 @@ def test_narrow_eyes():
 
 
 def test_practice():
-    from benchmarks.compare import play
     app, person, _ = make(1)
     calibrate(app, person)
     play(app, person, Picker.SLIDE)

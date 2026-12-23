@@ -1,6 +1,7 @@
-// The camera version: allow the camera, calibrate, then press the buttons of a talking board by looking at them.
+// Over the whole window: allow the camera, calibrate, then catch moths or press the buttons of a talking board by looking.
 import { AWAY, Calibration, clean, follow, FOLLOWED, grade, mean, median, median2 } from "./gaze.js";
 import { makeBoard } from "./board.js";
+import { Moths, drawCollection, drawMoth } from "./moths.js";
 import { JOLT, Press, Tracker, snap } from "./pointer.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -9,7 +10,7 @@ const now = () => performance.now() / 1000;
 const clip = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const mix = (a, b, p) => a + (b - a) * p;
 const ease = (p) => { const q = clip(p, 0, 1); return q * q * (3 - 2 * q); };
-const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const css = (name) => getComputedStyle(stage).getPropertyValue(name).trim();
 
 // Quick: nine dots, then five to test, as in the Mac app.
 const NINE = [.08, .5, .92].flatMap((y) => [.06, .5, .94].map((x) => [x, y])), ORDER = [4, 0, 8, 2, 6, 1, 7, 3, 5];
@@ -22,9 +23,9 @@ const CHECK = [[.15, .16], [.5, .16], [.85, .16], [.15, .5], [.5, .39], [.85, .5
 const LEAN = { 25: "Lean in a little.", 31: "Lean back a little.", 38: "Tilt the screen a little.", 44: "Sit as you like." }; // before these dots
 const ROUND = [[.5, .5], [.12, .15], [.88, .15], [.12, .85], [.88, .85], [.5, .15], [.5, .85]]; // for the Test
 const shuffle = (list) => list.map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
-const SETTLE = .8, COLLECT = .7, HEAD = 5, TRAVEL = .3; // s
+const SETTLE = .8, COLLECT = .7, TRAVEL = .3; // s
 const MAX_RECENTER = 8; // cm
-const DOT = 20; // px, the radius of the calibration dot
+const DOT = 46; // px, from the body of the calibration moth to a wing tip
 
 let mode = null;       // "camera", "mouse", or null while closed
 let blinking = false;  // press by a slow blink instead of by resting the gaze
@@ -33,7 +34,8 @@ let tracker = null, calibration = null, task = null; // a task (dots to look at)
 let home = null, calibratedSize = null, thorough = true, dots = []; // how they sit, and what was seen at each dot
 let recent = [], hints = []; // the last measurements, and what the last seconds were like
 let hold = null, cursor = null, aim = null, lit = [], lastFace = 0, quietUntil = 0;
-let pointerAt = -9; // when the mouse or a finger last moved
+let pointerAt = -9, pointer = null; // when and where the mouse or a finger last moved
+let game = null, missed = 2.5, sampled = 0; // the moths, by how many cm the last calibration missed, and when the eyes were last measured
 let changedAt = 0, misfitAt = null, calm = 0; // when the size last changed, since when it is wrong, and until when no look counts
 let calibrating = false, kept = null; // kept: what was on the screen when the size became wrong
 let reading = 0; // until when looking presses nothing, because a new screen of words has just come up
@@ -86,14 +88,14 @@ function putBack() {
   kept = null;
   tracker.restart();
   if (view === "panel") panel.replaceChildren(...words);
-  show(view === "panel" ? "panel" : "board");
+  show(view);
   say("The size is right again.");
 }
 
 /** Leave any calibration behind. */
 function forget() {
   run++; // and any that is still waiting to begin
-  [tracker, calibration, task, calibratedSize, kept, calibrating] = [null, null, null, null, null, false];
+  [tracker, calibration, task, calibratedSize, kept, calibrating, game] = [null, null, null, null, null, false, null];
 }
 
 /** Every button the eyes can press, in stage pixels. The small ones in the top bar are for the mouse. */
@@ -134,7 +136,7 @@ const setPanel = (title, text) => {
   panel.querySelector("p").hidden = !text;
 };
 
-/** which: "panel", "board" or "dots". */
+/** which: "panel", "board", "game" or "dots". */
 function show(which) {
   panel.hidden = which !== "panel";
   board.hidden = which !== "board";
@@ -142,6 +144,8 @@ function show(which) {
   stage.dataset.mode = mode;
   $("#tools").hidden = !(mode === "camera" && calibration && which !== "dots");
   $("#stop").textContent = mode === "mouse" || !camera.stream ? "Close" : which === "dots" ? "Stop" : "Stop the camera";
+  $("#swap").textContent = which === "game" ? "Talking board" : "Catch moths";
+  $("#blink").hidden = which === "game";
   $("#blink").textContent = blinking ? "Press by looking" : "Press by blinking";
   [cursor, aim] = [null, null];
   paintAim();
@@ -153,13 +157,58 @@ const keys = makeBoard(board, { recenter: () => recenter(), camera: () => mode =
 function toBoard() {
   keys.home();
   show("board");
-  if (mode === "camera") say(blinking ? "Look at a button and blink slowly to press it." : "Look at a button for one second to press it.", 8);
+  if (mode === "camera") say(blinking ? "Look at a button, then close your eyes until you hear it." : "Look at a button for one second to press it.", 8);
+}
+
+function play(note = "") {
+  // The light is as wide as this visitor's own error needs, so the game is fair at webcam accuracy.
+  game = new Moths(W, H, Math.min(Math.max(2 * missed, 2.5) * cm, .3 * Math.min(W, H)), clip(cm, 26, 46));
+  tracker.restart();
+  show("game");
+  say(`${note} Hold your light on a moth. Leave the owl alone.`.trim(), 6);
+}
+
+/** Let the clock run and the light follow the gaze. */
+function hunt(dt, p) {
+  const happened = game.step(dt, p);
+  if (happened === "catch") {
+    chime(520 + 40 * Math.min(game.caught.length, 12));
+    const { x, y } = game.flying.at(-1);
+    teach([x, y], .3); // they were looking at it, so every catch makes the next one easier
+  } else if (happened) say("The owl scared them off.", 2);
+  if (!game.over) return;
+  const { caught } = game, n = caught.length, began = now();
+  game = null;
+  showPanel(n ? `${n} ${n === 1 ? "moth" : "moths"} caught with your eyes` : "They all got away", n ? "" : "Rest the light on one until its ring is full.",
+    [["Play again", () => play()], ["Talking board", toBoard], ["Calibrate again", () => calibrate()]]);
+  if (!n) return;
+  const canvas = Object.assign(document.createElement("canvas"), { className: "caught" }), pen = canvas.getContext("2d");
+  panel.prepend(canvas);
+  [canvas.width, canvas.height] = [canvas.clientWidth * 2, canvas.clientHeight * 2];
+  (function grow() {
+    drawCollection(pen, canvas.width, canvas.height, caught, now() - began);
+    if (canvas.isConnected && now() - began < 1.5) requestAnimationFrame(grow);
+  })();
+}
+
+/** A short note. Someone whose eyes are shut can only hear that the button was pressed. */
+let sound = null;
+function chime(pitch) {
+  sound ??= new AudioContext();
+  const t = sound.currentTime, tone = new OscillatorNode(sound, { type: "triangle", frequency: pitch }), loud = new GainNode(sound, { gain: 0 });
+  loud.gain.linearRampToValueAtTime(.12, t + .01);
+  loud.gain.exponentialRampToValueAtTime(.001, t + .35);
+  tone.connect(loud).connect(sound.destination);
+  tone.start(t);
+  tone.stop(t + .4);
 }
 
 // ------------------------------------------------- one measurement of the eyes
 
 /** o: eye measurements, or null when there is no face. t: when the picture was taken. */
 function sample(o, t) {
+  const dt = Math.min(t - sampled, .1);
+  sampled = t;
   if (o) lastFace = t;
   if (t - lastFace > .5 && (task || calibration)) say("The camera can't see your face. Come back into the picture.", .6);
   if (o) watchOut(o, t);
@@ -171,6 +220,7 @@ function sample(o, t) {
   // Whenever the mouse moves, it has the screen to itself for a moment.
   const p = g && t - pointerAt > 1.5 ? toPx(g.point) : null;
   if (t - pointerAt <= 1.5) [cursor, aim] = [null, null];
+  if (stage.dataset.view === "game") return void (t - lastFace < .5 && hunt(dt, p ?? (t - pointerAt <= 1.5 ? pointer : null))); // no face: the clock waits
   if (blinking && !board.hidden) blinkPress(p, g);
   else if (board.hidden && t < reading) press(null, t);
   else press(p, t);
@@ -185,11 +235,13 @@ function press(p, t) {
   if (g.pressed) pressed(g.box);
 }
 
-/** Light up the button under the gaze; a slow blink presses it. */
+/** Light up the button under the gaze; closing both eyes for about half a second presses it. */
 function blinkPress(p, g) {
   if (!p) return; // while the eyes are shut, the button stays lit
   [cursor, aim] = snap(p, targets(), 1.5 * cm);
-  if (g.blink && aim) pressed(aim);
+  if (!g.blink || !aim) return;
+  chime(660);
+  pressed(aim);
 }
 
 function pressed(box) {
@@ -229,7 +281,7 @@ function watchOut(o, t) {
   const share = (k) => mean(hints.filter((h) => t - h.t < 3).map((h) => +h[k]));
   const words = share("covered") > .5 ? "A reflection hides one of your eyes. Tilt the screen a little." : share("dark") > .8 ? "Your eyes are too dark to see well. Find more light."
     : share("far") > .8 ? "Come a little closer." : mean(hints.map((h) => +h.jolt)) > .1 ? "The screen is shaking, which makes it miss more."
-    : share("moved") > .95 ? "You have moved since the calibration. Press Pause, then Recenter." : "";
+    : share("moved") > .95 ? "You have moved since the calibration. Press Recenter." : "";
   if (!words) return;
   say(words, 5);
   quietUntil = t + 15;
@@ -270,7 +322,7 @@ const close = () => { shut(); if (history.state?.live) history.back(); };
 addEventListener("popstate", shut);
 
 // The mouse and a finger work everywhere.
-stage.addEventListener("pointermove", () => { pointerAt = now(); });
+stage.addEventListener("pointermove", (e) => { [pointerAt, pointer] = [now(), [e.clientX, e.clientY]]; });
 stage.addEventListener("click", (e) => {
   if (!e.isTrusted) return;
   pointerAt = now();
@@ -321,7 +373,7 @@ const MISSING = ["If the camera is a separate one, unplug it and plug it in agai
 const BUSY = ["Close other apps that may be using the camera, such as a video call.", "If the camera is a separate one, unplug it and plug it in again.", "Press Try again."];
 const OLD = ["Open this page in a recent version of Chrome, Safari, Edge or Firefox.", "Press Try again."];
 
-const byHand = ["Use the board by hand", () => { stopCamera(); forget(); mode = "mouse"; toBoard(); }];
+const byHand = ["Play with the mouse", close];
 
 function trouble(title, steps) {
   stopCamera();
@@ -384,10 +436,10 @@ function stopCamera() {
 
 /** Before calibrating: is there a face, enough light, a sensible distance? */
 function setUp() {
-  showPanel("Getting ready", "", [["Start (2 minutes)", () => begin(true)], ["Quick version (30 seconds)", () => begin(false)]], { picture: true });
+  showPanel("Getting ready", "", [["Start", () => begin(false)], ["Longer calibration", () => begin(true)]], { picture: true });
   const phone = matchMedia("(pointer: coarse)").matches;
   panel.querySelector(".words").append(Object.assign(document.createElement("p"), { className: "note", textContent:
-    `Next, a blue dot moves around the screen. Look at it until it moves on. That is how the page learns where your eyes point. ${phone ? "Prop up the phone first, so that it stays still. A laptop works better, because its buttons are bigger. " : ""}In tests on photos, the quick version missed by almost twice as much.` }));
+    `A moth flies from place to place for about 35 seconds. Watch it until it moves on, and the page learns where your eyes point. ${phone ? "Prop up the phone first, so that it stays still. A laptop works better, because its screen is bigger. " : ""}The longer calibration takes 2 minutes and is more exact.` }));
   const buttons = [...panel.querySelectorAll("button")], began = now();
   const small = new OffscreenCanvas(32, 24).getContext("2d", { willReadFrequently: true });
   buttons.forEach((b) => { b.disabled = true; });
@@ -473,7 +525,7 @@ function watch(spot, label, seconds, take, settle) {
         const p = ease(start === null ? 0 : (now() - start) / TRAVEL), goal = at(spot);
         dot = [0, 1].map((k) => mix(from[k], goal[k], p));
         drawDot(dot, clip(got / seconds, 0, 1));
-        if (label) write(label, goal[1] > H * .6 ? goal[1] - 90 : goal[1] + 90);
+        if (label) write(label, goal[1] > H * .6 ? goal[1] - 110 : goal[1] + 110);
       },
     };
     if (stage.dataset.view !== "dots") show("dots");
@@ -505,10 +557,10 @@ async function calibrate(note = "") {
     const spots = thorough ? [...shuffle(GRID), ...shuffle(GRID)] : ORDER.map((i) => NINE[i]);
     spots.unshift(...spots.splice(spots.findIndex(([x, y]) => x === .5 && y === .5), 1)); // begin in the middle
     for (const [i, spot] of spots.entries()) {
-      const words = i ? thorough && LEAN[i] : `${note} Look at the blue dot until it moves.`.trim();
+      const words = i ? thorough && LEAN[i] : `${note} Watch the moth until it moves on.`.trim();
       await collect(spot, words || "", thorough ? .5 : COLLECT, i ? (words ? 2.2 : thorough ? .7 : SETTLE) : 3.5);
     }
-    await collect([.5, .5], "Keep looking at the dot, and slowly turn your head from side to side.", HEAD, 2.5, true);
+    await collect([.5, .5], "Keep watching the moth, and slowly turn your head from side to side.", thorough ? 5 : 3, 2.5, true);
     refit();
     settled(dots.at(-1).obs);
     const errors = new Map(), seen = [];
@@ -516,7 +568,7 @@ async function calibrate(note = "") {
     for (let round = 0; todo.length; round++) {
       for (const [i, spot] of todo.entries()) {
         count();
-        const miss = await measure(spot, i ? "" : "A few more dots, to check how well it went.", seen);
+        const miss = await measure(spot, i ? "" : "A few more, to check how well it went.", seen);
         if (miss !== null) errors.set(spot, miss);
       }
       const usual = median([...errors.values()]);
@@ -560,25 +612,25 @@ function result(errors, followed) {
   if (!errors.size) return showPanel("The camera lost your eyes.", "More light on your face will help.", [again]);
   if (followed < FOLLOWED) {
     forget(); // looks that mean nothing must not press buttons
-    showPanel("Your eyes didn't follow the dots.", "The camera saw your eyes, but they did not move along with the dot, so the page can't tell where you are looking.", [again, byHand],
-      { steps: ["Look straight at each blue dot until it moves on.", "Put more light on your face, and keep reflections off glasses.", "Sit still, about an arm's length from the screen."] });
+    showPanel("Your eyes didn't follow the moth.", "The camera saw your eyes, but they did not move along with it, so the page can't tell where you are looking.", [again, byHand],
+      { steps: ["Look straight at the moth until it moves on.", "Put more light on your face, and keep reflections off glasses.", "Sit still, about an arm's length from the screen."] });
     return;
   }
-  const missed = mean([...errors.values()]), middle = toCm([W / 2, H / 2]);
-  const guess = mean([...errors.keys()].map((spot) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
-  const verdict = grade(missed, guess), how = `On the last dots, it missed by about ${missed.toFixed(1)} cm.`;
-  if (verdict === "useless") return showPanel("It could not follow your eyes well enough.", `${how} More light on your face and less movement will help.`, [again, ["Go to the board anyway", toBoard]]);
+  missed = mean([...errors.values()]);
+  const middle = toCm([W / 2, H / 2]), guess = mean([...errors.keys()].map((spot) => Math.hypot(...toCm(at(spot)).map((v, k) => v - middle[k]))));
+  const verdict = grade(missed, guess), how = `At the end it missed by about ${missed.toFixed(1)} cm.`;
+  if (verdict === "useless") return showPanel("It could not follow your eyes well enough.", `${how} More light on your face and less movement will help.`, [again, ["Play anyway", () => play()]]);
   keep();
-  const wide = W / (matchMedia("(max-width: 40rem)").matches ? 2 : 3) / cm;
-  const advice = missed > wide / 2 ? `The buttons on this screen are only about ${wide.toFixed(0)} cm wide, so many presses will land on the wrong one. A bigger screen will help.` : verdict === "rough" ? "That is rough, so some presses will land on the wrong button. Calibrating again may help."
-    : `A button on the board is about ${wide.toFixed(0)} cm wide.`;
-  showPanel(verdict === "rough" ? "Done, with some trouble" : "Done", `${how} ${advice}`, [["Go to the board", toBoard], again]);
+  if (verdict === "rough") return showPanel("Done, with some trouble", `${how} More light on your face may help.`, [["Catch moths", () => play()], again]);
+  play(how);
 }
 
 /** Remember how they sit. */
 function settled(obs) {
   home = Object.fromEntries(["ex", "ey", "d"].map((k) => [k, median(obs.map((o) => o[k]))]));
 }
+
+const goBack = () => (game ? show("game") : toBoard());
 
 /** One dot: teach the calibration how the visitor sits now. */
 async function recenter() {
@@ -588,13 +640,13 @@ async function recenter() {
   say("");
   $("#count").textContent = "";
   try {
-    await watch([.5, .5], "Look at the dot.", COLLECT, (o) => got.push(o), 1.5);
+    await watch([.5, .5], "Look at the moth.", COLLECT, (o) => got.push(o), 1.5);
   } catch { return; }
   task = null;
   const open = clean(got.filter((o) => o.ear > .7 * calibration.ear)), points = open.map((o) => calibration.point(o)).filter(Boolean);
   const miss = points.length > got.length / 3 ? median2(points).map((v, i) => v - middle[i]) : null;
   tracker.restart();
-  toBoard();
+  goBack();
   if (!miss) say("Your eyes looked shut. Try Recenter again.");
   else if (Math.hypot(...miss) > MAX_RECENTER) say("That was too far off to correct. Calibrate again instead.", 6);
   else {
@@ -615,7 +667,7 @@ async function test() {
     for (const [i, spot] of spots.entries()) {
       const got = [];
       $("#count").textContent = `${i + 1} of ${spots.length}`;
-      await watch(spot, i ? "" : "Look at the dot until it moves.", .7, (o) => { if (o.ear > .7 * calibration.ear) got.push(o); }, i ? .7 : 2);
+      await watch(spot, i ? "" : "Watch the moth until it moves on.", .7, (o) => { if (o.ear > .7 * calibration.ear) got.push(o); }, i ? .7 : 2);
       if (got.length < 5) continue;
       const goal = toCm(at(spot)), off = (list) => (list.length ? median2(list).map((v, k) => v - goal[k]) : null);
       rows.push({ obs: got, all: off(got.map((o) => calibration.point(o)).filter(Boolean)),
@@ -628,7 +680,7 @@ async function test() {
 }
 
 function showReport(rows) {
-  const back = ["Back to the board", toBoard];
+  const back = ["Back", goBack];
   if (rows.length < 10) return showPanel("The camera lost your eyes.", "More light on your face will help.", [back]);
   const long = (list) => { const v = list.filter(Boolean).map((p) => Math.hypot(...p)); return v.length ? `${median(v).toFixed(1)} cm` : "hidden"; };
   const all = rows.map((r) => r.all), third = Math.ceil(rows.length / 3), [x, y] = median2(all), obs = rows.flatMap((r) => r.obs), percent = (v) => `${Math.round(100 * v)}%`;
@@ -656,18 +708,19 @@ function showReport(rows) {
 
 // ---------------------------------------------------------------- drawing
 
+/** The moth to look at. Its bright middle gives the eyes one exact place to rest; the ring shows how much is done. */
 function drawDot([x, y], part) {
+  c.save();
+  c.translate(x, y);
+  drawMoth(c, 2, DOT, .8 + .2 * Math.sin(now() * (part ? 5 : 22)));
+  c.restore();
   c.beginPath();
-  c.arc(x, y, DOT, 0, 7);
-  c.fillStyle = css("--accent");
-  c.fill();
-  c.beginPath();
-  c.arc(x, y, 3, 0, 7);
+  c.arc(x, y, 6, 0, 7);
   c.fillStyle = "#fff";
   c.fill();
   if (!part) return;
   c.beginPath();
-  c.arc(x, y, DOT + 7, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * part);
+  c.arc(x, y, DOT + 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * part);
   [c.lineWidth, c.strokeStyle] = [4, css("--accent")];
   c.stroke();
 }
@@ -693,6 +746,7 @@ function frame() {
   checkSize();
   c.clearRect(0, 0, W, H);
   if (task) task.draw();
+  else if (stage.dataset.view === "game") game.draw(c, !!tracker && tracker.lids.since !== null);
   else if (cursor) { // a small ring where the gaze is
     c.beginPath();
     c.arc(...cursor, 9, 0, 7);
@@ -705,6 +759,7 @@ function frame() {
 
 $("#stop").onclick = close;
 $("#test").onclick = test;
+$("#swap").onclick = () => (stage.dataset.view === "game" ? (game = null, toBoard()) : play());
 $("#again").onclick = () => calibrate();
 $("#recenter").onclick = recenter;
 $("#blink").onclick = () => {

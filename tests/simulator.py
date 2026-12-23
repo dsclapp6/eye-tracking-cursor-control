@@ -1,20 +1,21 @@
-"""A simulated person and a simulated Mac, so every mode can run without a camera, window or real cursor.
+"""Stand-ins for the camera and the Mac, so that the self-check can run every mode without touching either.
 
-The person is a 3D head with eyeballs, seen through a camera. Their eye size, gaze offset, camera lens and
-landmark errors all differ from what eye_cursor/gaze.py assumes, so calibration has real work to do. The error
-sizes are assumptions, so accuracies measured on this person are NOT a prediction of live accuracy.
+They feed the app made-up measurements that differ from what eye_cursor/gaze.py assumes. This only checks that the code
+does what it should. How well the app follows eyes is measured on photos of real people: see benchmarks/.
 """
 import math
 
 import cv2
 import numpy as np
 
-from eye_cursor.gaze import EYES, MP_HALF_FOV, observe
+import eye_cursor.modes as modes
+from eye_cursor.gaze import EYES, MP_HALF_FOV, Obs, observe
 from eye_cursor.modes import ROOT, App
 
 W, H = 1280, 720
 DISPLAY = ((1512, 982), 50.2, 32)  # this MacBook's screen
 DT = 1 / 30
+PEOPLE = dict(tidy=dict(), rough=dict(noise=3, bend=.045))
 
 
 def rotation(yaw, pitch, roll):
@@ -167,7 +168,7 @@ class Mac:
 
 
 def make(seed=0, distance=58, **traits):
-    """App wired to a simulated person and Mac -> (app, person, mac)."""
+    """App wired to the stand-ins -> (app, person, mac)."""
     person, mac = Person(seed, **traits), Mac()
     app = App(person, mac, distance, mac.picture)
     person.app = app
@@ -179,3 +180,46 @@ def calibrate(app, person):
     person.hook = lambda t: setattr(person, "turning", t - began > 17)  # roughly the head-turning stage
     app.calibrate()
     person.hook, person.turning = lambda t: None, False
+
+
+def session(seed, **traits):
+    """Calibrate once and keep the samples."""
+    app, person, mac = make(seed, **traits)
+    app.canvas = lambda: app.blank  # drawing is slow and nobody is watching
+    app.text = app.circle = lambda *args: None
+    calibrate(app, person)
+    with np.load(modes.ROOT / "calibration.npz") as z:
+        data = [Obs(*row) for row in z["obs"]], z["targets"], z["groups"]
+    return app, person, mac, data
+
+
+def play(app, person, slide):
+    """Let the person blink deliberately once the target has been in view for a second.
+
+    They never react to where the cursor is, as a real person would. If the close-up misses the target they look at
+    the edge it is behind when the view slides, or else back out with a longer blink. The third time, they click
+    anyway, which counts as a miss.
+    """
+    state = dict(target=(0, 0), since=0, seen=True, shut=False, gone=0)
+    person.lean = np.zeros(3)
+
+    def hook(t):
+        x, y = app.target or (0, 0)
+        visible = 0 <= x < app.w and app.notch <= y < app.h
+        if visible != state["seen"] or math.dist((x, y), state["target"]) > 60:  # a new picture, not a sliding one
+            state["since"] = t
+        state.update(target=(x, y), seen=visible)
+        person.look = float(np.clip(x, 0, app.w)), float(np.clip(y, app.notch, app.h))
+        waited = t - state["since"]
+        if visible or state["gone"] >= 3:
+            shut_for = .45
+        else:
+            shut_for, waited = 1.4, waited - (4 if slide else 0)
+        # retry every 3.7 s, out of step with the natural blinks every 4 s that would otherwise spoil each one
+        person.shut = waited > 0 and 1 < waited % 3.7 < 1 + shut_for
+        if person.shut and not state["shut"]:
+            state["gone"] = 0 if visible or state["gone"] >= 3 else state["gone"] + 1
+        state["shut"] = person.shut
+        if not app.screen.keys:
+            app.screen.keys.append(" ")  # leaves the result screen
+    person.hook = hook

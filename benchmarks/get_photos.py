@@ -1,4 +1,4 @@
-"""Download the webcam photos the site's demo is computed from.
+"""Download the photos for benchmarks/webcam_photos.py.
 
 They come from the "Database of Webcam Photos Recorded in Videoconference-like
 Settings" by Schmitz, Sloan and Einhäuser (CC BY 4.0,
@@ -6,7 +6,7 @@ https://doi.org/10.5281/zenodo.6045494). The whole set is 9.8 GB, so this reads
 single pictures out of the remote zip files: day one, head positions 0 to 4,
 all 21 dots, for each of the eight people.
 
-    python demo/get_photos.py [person ...]
+    python benchmarks/get_photos.py [person ...]
 
 If Python reports CERTIFICATE_VERIFY_FAILED on a Mac, put
 SSL_CERT_FILE=/etc/ssl/cert.pem before the command.

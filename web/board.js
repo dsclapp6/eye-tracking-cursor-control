@@ -1,5 +1,5 @@
 // The talking board: a few big buttons that say a phrase, or spell one out letter by letter.
-// Six at a time, because simulated people pressed the wrong one far less than with twelve (benchmarks/web_select.py).
+// Six at a time, because a webcam misses by centimeters and only big buttons are sure to be hit.
 // Every button does one thing when clicked, and the eyes press it by clicking it (live.js).
 
 const PHRASES = ["I am in pain", "I am thirsty", "I need the bathroom", "I am hungry", "Please come here"];

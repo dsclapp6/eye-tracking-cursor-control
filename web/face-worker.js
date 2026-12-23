@@ -21,7 +21,7 @@ async function load() {
   return FaceLandmarker.createFromOptions(
     { wasmLoaderPath: at("vision_wasm_module_internal.js"), wasmBinaryPath: at("vision_wasm_module_internal.wasm") },
     { baseOptions: { modelAssetBuffer: new Uint8Array(await model.arrayBuffer()), delegate: "CPU" },
-      canvas, runningMode: "VIDEO", outputFacialTransformationMatrixes: true });
+      canvas, runningMode: "VIDEO", outputFacialTransformationMatrixes: true, outputFaceBlendshapes: true });
 }
 const ready = load();
 ready.then(() => postMessage({ ready: true }), (e) => postMessage({ error: String(e?.message ?? e) }));
@@ -51,6 +51,8 @@ onmessage = async ({ data: { image, t } }) => {
     image.close();
     if (!face) return postMessage({ t, o: null });
     const o = observe(points, found.facialTransformationMatrixes[0].data, w, h, grays);
+    const sure = Object.fromEntries(found.faceBlendshapes[0].categories.map((c) => [c.categoryName, c.score]));
+    o.lids = (sure.eyeBlinkLeft + sure.eyeBlinkRight) / 2;
     postMessage({ t, o, eyes: EYES.flat().map((i) => [face[i].x, face[i].y]), chin: [face[152].x, face[152].y],
       brow: [face[10].x, face[10].y] });
   } catch (e) {

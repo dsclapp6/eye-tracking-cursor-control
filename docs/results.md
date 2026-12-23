@@ -1,6 +1,6 @@
 # Full results
 
-Every test behind the numbers in the [README](../README.md). **Nobody has been measured using the app live yet**: these are real photos and simulated people.
+Every test behind the numbers in the [README](../README.md). All of them use photos and videos of real people. Nobody has been measured at a live camera yet.
 
 ## Finding the gaze point, on real photos
 
@@ -16,40 +16,9 @@ The calibration was tested on a public dataset, MPIIFaceGaze: 37,667 photos from
 
 With nine photos, the best person averaged 3.2 cm and the worst 7.1 cm. Hiding the irises ruins the result, so the eyes do most of the work and head direction only helps.
 
-## Clicking, with simulated people
-
-Clicking needs someone who reacts to the screen, so this test uses simulated people. In the last two columns their errors are as large as in the real photos. They are still a stand-in: use the numbers to compare methods.
-
-| 96 clicks per row, on buttons 1 to 3 cm wide | Hit, small errors | Hit, real-sized errors | Seconds each, real-sized |
-|---|---|---|---|
-| Click straight away | 27% | 0% | 1.5 |
-| Click straight away, pulled onto buttons | 85% | 7% | 1.5 |
-| 4x close-up, pulled onto buttons | 100% | 57% | 7.9 |
-| **6x close-up that slides, pulled onto buttons (used)** | **100%** | **84%** | **5.1** |
-
-## Holding still, with simulated people
-
-Holding still costs speed. Shake is how much the cursor wobbles while the eyes rest. The times are how long it takes to cover most of a jump. "Rough" people have the larger, webcam-like jitter.
-
-| Simulated people | Shake, tidy | 3 cm jump | 12 cm jump | Shake, rough | 3 cm jump | 12 cm jump |
-|---|---|---|---|---|---|---|
-| **This project** | **0.35 cm** | 0.25 s | 0.14 s | **0.96 cm** | **0.81 s** | **0.30 s** |
-| One Euro filter | 0.41 cm | 0.35 s | 0.16 s | 1.33 cm | 0.66 s | 0.24 s |
-| Kalman filter | 0.61 cm | 0.21 s | 0.18 s | 1.65 cm | 0.58 s | 0.20 s |
-| Average of the last 10 | 0.49 cm | 0.35 s | 0.29 s | 1.31 cm | 0.65 s | 0.35 s |
-| Nothing | 0.84 cm | 0.30 s | 0.07 s | 2.25 cm | 0.72 s | 0.22 s |
-
-For rough people this project is the steadiest of these and also the slowest on small jumps. I also tried 50 settings of the two standard filters. With the best of them, One Euro gets as steady (0.90 cm) and equally quick on small jumps (0.80 s), but slower on big ones (0.49 s). None matched this project on all three at once.
-
 ## Run them yourself
 
-Run `./run.sh` once first, so that everything is installed. The simulated people need nothing more:
-
-```bash
-.venv/bin/python -m benchmarks.compare
-```
-
-The real photos need SciPy and the [MPIIFaceGaze dataset](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) (940 MB, for non-commercial research):
+Run `./run.sh` once first, so that everything is installed. The real photos need SciPy and the [MPIIFaceGaze dataset](https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation) (940 MB, for non-commercial research):
 
 ```bash
 .venv/bin/python -m pip install scipy
@@ -77,60 +46,45 @@ Read these with care:
 - Four people with glasses are too few to speak for glasses in general, and their photos hold almost no strong reflections. The reflection check found 97% of bright patches I added to the numbers, and went off on fewer than 1 in 200 untouched photos. Whether it catches real glare is unknown.
 - "Learning from every third look" knows exactly where the person looked. A press on the wrong button teaches the wrong place.
 
-## The demo's photos
+## Eight more people
 
-The website's demo uses a second public collection: eight people, each looking at 21 dots from five head positions. For each dot, the calibration used that person's other 100 photos. The screens' sizes are not given, so the miss is a share of the screen's width; on a 32 cm wide screen, 1% is 0.3 cm. The dots are assumed to be evenly spaced.
+A second public collection has eight people, each looking at 21 dots from five head positions. For each dot, the calibration used that person's other 100 photos. The screens' sizes are not given, so the miss is a share of the screen's width; on a 32 cm wide screen, 1% is 0.3 cm. The dots are assumed to be evenly spaced.
 
-| Person | Typical miss | The nearest dot was the right one | The right button | In the demo |
+| Person | Typical miss | The nearest dot was the right one | The right button |
 |---|---|---|---|---|
-| 1 | 5.3% | 86% | 63 of 70 | Yes |
-| 2 | 6.5% | 69% | 64 of 70 | Yes, with a moving head |
-| 3 | 5.2% | 90% | 68 of 70 | |
-| 4, glasses | 4.7% | 90% | 63 of 70 | Yes |
-| 5 | 4.3% | 93% | 66 of 70 | |
-| 6 | 4.7% | 81% | 58 of 70 | Yes |
-| 7 | 7.5% | 66% | 62 of 70 | |
-| 8 | 5.1% | 88% | 65 of 70 | |
-| **Average** | **5.4% (1.7 cm)** | **83%** | **509 of 560 (91%)** | |
+| 1 | 5.3% | 86% | 63 of 70 |
+| 2 | 6.5% | 69% | 64 of 70 |
+| 3 | 5.2% | 90% | 68 of 70 |
+| 4, glasses | 4.7% | 90% | 63 of 70 |
+| 5 | 4.3% | 93% | 66 of 70 |
+| 6 | 4.7% | 81% | 58 of 70 |
+| 7 | 7.5% | 66% | 62 of 70 |
+| 8 | 5.1% | 88% | 65 of 70 |
+| **Average** | **5.4% (1.7 cm)** | **83%** | **509 of 560 (91%)** |
 
-This is easier than the photos above: they were all taken in one session, with more of them for the calibration. In the demo the misses are for the 21 looks shown, so they differ a little from this table.
+This is easier than the photos above: they were all taken in one session, with more of them for the calibration.
 
-"The right button" puts the board's six buttons over the whole screen, three by two, and asks whether the answer lands on the same one as the dot. The middle row of dots lies on the edge between buttons, so its 35 looks per person are left out. In the four clips it is 53 of 56, which is better than these people do over all their photos. Each answer comes from one photo; the live version averages many, and the person can see the cursor and correct it.
+"The right button" puts the talking board's six buttons over the whole screen, three by two, and asks whether the answer lands on the same one as the dot. The middle row of dots lies on the edge between buttons, so its 35 looks per person are left out. Each answer comes from one photo; the live version averages many, and the person can see the cursor and correct it.
 
-## Pressing buttons on the website
+One square button around each dot would have caught 49% of the 840 looks at 3 cm wide, 70% at 4 cm, 88% at 6 cm and 95% at 8 cm.
 
-**Simulated people only**: eight of each kind, 16 presses each. The rows up to "learning from presses" used the five wide piano keys the page had then. Their errors are as large as on the real photos. How much a lap sways and how badly glasses hurt are my guesses. Each row adds one change to the row above it, except "judge by all buttons", which replaces "nearest button" and was dropped.
+## Pressing by closing the eyes
 
-| Wrong button pressed | At a desk | On a lap | Glasses | Lap and glasses |
-|---|---|---|---|---|
-| Before, with the close-up | 10% | 5% | 22% | 17% |
-| Without the close-up | 27% | 33% | 48% | 46% |
-| New calibration | 31% | 20% | 52% | 48% |
-| Bigger buttons, nearest one counts | 1% | 1% | 14% | 5% |
-| Judge by all buttons (dropped) | 0% | 0% | 0% | 0% |
-| Learning from presses (used) | 1% | 1% | 10% | 8% |
-| **Board of 6 buttons (used)** | **0%** | **0%** | **7%** | **3%** |
-| Board of 8 buttons (used for letters) | 1% | 0% | 16% | 7% |
-| Board of 12 buttons (dropped) | 8% | 2% | 20% | 15% |
+The blinks are real, from the first 10 seconds of 40 interviews in which people talk to a camera. 28 of them were long and clear enough. A blink lasts a fraction of a second, so the frames with shut eyes were held for longer, as someone pressing a button would.
 
-| Right button within 8 s | At a desk | On a lap | Glasses | Lap and glasses |
-|---|---|---|---|---|
-| Before, with the close-up | 90% | 95% | 78% | 82% |
-| Judge by all buttons (dropped) | 78% | 78% | 66% | 59% |
-| Learning from presses | 99% | 99% | 89% | 92% |
-| **Board of 6 buttons (used)** | **100%** | **100%** | **93%** | **97%** |
-| Board of 8 buttons (used for letters) | 99% | 100% | 84% | 92% |
-| Board of 12 buttons (dropped) | 91% | 98% | 79% | 84% |
+| Eyes shut for | Pressed exactly once |
+|---|---|
+| 0.8 s | 117 of 124 |
+| 1.2 s | 117 of 124 |
+| 2 s | 117 of 124 |
 
-The big buttons do nearly all the work. The new calibration and learning from presses make no clear difference here: the simulated people have no eye pictures worth learning from, and with 128 presses per cell a few points are noise. Both stay because of the real photos above. Judging by all buttons never pressed a wrong one, but refused to press up to 41% of the time. A right press on the board of six takes 1.7 to 2.1 seconds; before all this it took 2.6 to 3.0.
-
-The page also ignores the eyes for a moment while the screen jolts. That made no clear difference either.
+In 272 seconds of talking, when nobody meant to press anything, it pressed 11 times. That is why looking for a second is the default.
 
 To repeat these (Node.js, and for the first one SciPy and the dataset as above):
 
 ```bash
 .venv/bin/python -m benchmarks.web_faces path/to/MPIIFaceGaze
-.venv/bin/python -m benchmarks.web_select 8 16
-.venv/bin/python demo/get_photos.py
-.venv/bin/python -m demo.make_clips --numbers
+.venv/bin/python benchmarks/get_photos.py
+.venv/bin/python -m benchmarks.webcam_photos
+.venv/bin/python -m benchmarks.blinks path/to/videos
 ```

@@ -10,5 +10,5 @@ calibration*.npz
 heatmaps/
 *.mov
 
-# downloaded by demo/get_photos.py
+# downloaded by benchmarks/get_photos.py
 datasets/
