@@ -324,3 +324,6 @@ For files under tasks/cc/text/language_detector/custom_ops/utils/utf/
  * REPRESENTATION OR WARRANTY OF ANY KIND CONCERNING THE MERCHANTABILITY
  * OF THIS SOFTWARE OR ITS FITNESS FOR ANY PARTICULAR PURPOSE.
  */
+
+MORE/
+  Small pictures of my other projects. Each project's page credits what is in them.
