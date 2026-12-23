@@ -17,13 +17,14 @@
   <a href="https://github.com/dsclapp6/eye-tracking-cursor-control">Code</a>
 </div></header>
 <main id="top">
+  <div class="band">
   <div class="wrap intro">
     <h1>Eye Cursor</h1>
     <p>Works out where on the screen you are looking, using an ordinary webcam. It is for people who can't use their hands. In tests on photos it typically missed by 2.4 cm, so it needs big buttons.</p>
   </div>
   <section id="demo" class="wrap" aria-label="Demo">
     <div class="picks">
-      <div class="tabs" id="views" role="group" aria-label="What the screen shows"><button type="button" data-show="buttons" aria-pressed="true">Buttons</button><button type="button" data-show="dots" aria-pressed="false">Dots</button></div>
+      <div class="tabs" id="views" role="group" aria-label="What the screen shows"><button type="button" data-show="buttons" aria-pressed="true">Buttons</button><button type="button" data-show="dots" aria-pressed="false">Dots</button><button type="button" data-show="size" aria-pressed="false">Button size</button></div>
       <div class="tabs" id="clips" role="group" aria-label="Clip"></div>
     </div>
     <div class="stage pair">
@@ -41,6 +42,7 @@
       </figure>
     </div>
     <div class="controls" id="controls"></div>
+    <label class="controls sizer">Button size <input type="range" id="size" min="2" max="14" step="0.5" value="6"><span class="time" id="size-of">6 cm</span></label>
     <dl class="facts" id="facts">
       <div><dt id="miss-of">This look</dt><dd id="miss"></dd></div>
       <div><dt id="usual-of">The right button in this clip</dt><dd id="usual"></dd></div>
@@ -60,14 +62,15 @@
       </figure>
     </div>
   </section>
+  </div>
 
   <section id="built" class="wrap">
     <h2>How it's built</h2>
     <ol class="steps">
-      <li><img src="steps/face.jpg" alt="Several hundred small gray points in the shape of a face, with blue points around both irises" loading="lazy"><h3>Find the face</h3><p>MediaPipe, a ready-made model from Google, marks 478 points on the face, including the edge of each iris.</p></li>
-      <li><img src="steps/eyes.jpg" alt="A line drawing of a face with a box around each eye, beside two coarse grids of light and dark squares" loading="lazy"><h3>Measure each eye</h3><p>My code turns each eye level and notes where the iris sits. It also shrinks the eye to 84 squares ranked from dark to light, so that brighter light changes little. The squares in this picture come from a shaded drawing.</p></li>
-      <li><img src="steps/learn.jpg" alt="A screen with 21 dots, a gray arrow at each from a first guess that is far off to an answer close to the dot" loading="lazy"><h3>Learn from known dots</h3><p>A first guess comes from the shape of an eyeball. Looking at dots in known places then corrects it for this person. The gray end of each line is the guess, and the blue end is the corrected answer.</p></li>
-      <li><img src="steps/press.jpg" alt="The board of big buttons, with the one being looked at outlined in blue" loading="lazy"><h3>Steady it and press</h3><p>The answers jitter, so the live version averages them while the eyes rest. Looking at a button for one second presses it, and each press teaches the calibration a little more.</p></li>
+      <li><img src="steps/face.jpg" alt="Several hundred small gray points in the shape of a face, with blue points around both irises" loading="lazy"><div><h3>Find the face</h3><p>MediaPipe, a ready-made model from Google, marks 478 points on the face, including the edge of each iris.</p></div></li>
+      <li><img src="steps/eyes.jpg" alt="A line drawing of a face with a box around each eye, beside two coarse grids of light and dark squares" loading="lazy"><div><h3>Measure each eye</h3><p>My code turns each eye level and notes where the iris sits. It also shrinks the eye to 84 squares ranked from dark to light, so that brighter light changes little. The squares in this picture come from a shaded drawing.</p></div></li>
+      <li><img src="steps/learn.jpg" alt="A screen with 21 dots, a gray arrow at each from a first guess that is far off to an answer close to the dot" loading="lazy"><div><h3>Learn from known dots</h3><p>A first guess comes from the shape of an eyeball. Looking at dots in known places then corrects it for this person. The gray end of each line is the guess, and the blue end is the corrected answer.</p></div></li>
+      <li><img src="steps/press.jpg" alt="The board of big buttons, with the one being looked at outlined in blue" loading="lazy"><div><h3>Steady it and press</h3><p>The answers jitter, so the live version averages them while the eyes rest. Looking at a button for one second presses it, and each press teaches the calibration a little more.</p></div></li>
     </ol>
     <p>The page is plain JavaScript and does all its work in the browser, with no server. The same method in Python moves the real cursor on a Mac.</p>
   </section>
@@ -103,6 +106,8 @@
   </section>
 </main>
 <footer><div class="wrap">
+  <h2>More projects</h2>
+  <div class="more"><a href="https://tennissim.darioushclapp.com"><img src="more/tennis.webp" alt="" width="560" height="315" loading="lazy"><span>Tennis Line Calls<small>Close bounces replayed in 3D</small></span></a><a href="https://splat.darioushclapp.com"><img src="more/splat.webp" alt="" width="560" height="315" loading="lazy"><span>Video to 3D<small>A clip becomes a place to move through</small></span></a><a href="https://soccermap.darioushclapp.com"><img src="more/soccer.webp" alt="" width="560" height="315" loading="lazy"><span>Soccer Map<small>Match footage seen from above</small></span></a><a href="https://crowd.darioushclapp.com"><img src="more/crowd.webp" alt="" width="560" height="315" loading="lazy"><span>Crowd Monitoring<small>One person across six cameras</small></span></a><a href="https://pulse.darioushclapp.com"><img src="more/pulse.webp" alt="" width="560" height="315" loading="lazy"><span>Webcam Pulse<small>A heartbeat read from skin color</small></span></a></div>
   <nav><a href="https://darioushclapp.com">darioushclapp.com</a><a href="https://github.com/dsclapp6/eye-tracking-cursor-control">Code on GitHub</a><a href="licenses.txt">Licenses</a></nav>
   <p>Webcam photos: <a href="https://doi.org/10.5281/zenodo.6045494">Database of Webcam Photos Recorded in Videoconference-like Settings</a> by Inka Schmitz, Lara Sloan and Wolfgang Einhäuser, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, turned into line drawings. The photos themselves are not shown. Face model: MediaPipe by Google, Apache 2.0. The first four results use <a href="https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/research/gaze-based-human-computer-interaction/its-written-all-over-your-face-full-face-appearance-based-gaze-estimation">MPIIFaceGaze</a>.</p>
 </div></footer>

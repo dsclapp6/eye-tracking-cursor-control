@@ -7,9 +7,9 @@ Source: https://doi.org/10.5281/zenodo.6045494
 License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
 Changes: only line drawings and points worked out from the photos are here. No photo is, because the people in them only agreed to research use.
 
-=== Schibsted Grotesk (font.woff2, reduced to the characters used here) ===
+=== Mona Sans (font.woff2, the Latin part, as Google Fonts serves it) ===
 
-Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name "Mona"
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

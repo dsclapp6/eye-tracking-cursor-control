@@ -22,6 +22,7 @@ new ResizeObserver(() => {
 }).observe(map);
 
 let looks = [], drawn = "", board = true; // board: show the buttons
+let sizing = false, misses = null;           // sizing: every answer around one button, to see how big it has to be
 const shown = () => (board ? looks.filter(({ dot }) => !EDGE(dot)) : looks);
 const off = (miss) => `${(miss * WIDE).toFixed(1)} cm`;
 const words = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
@@ -35,6 +36,7 @@ function disc(x, y, r, color) {
 
 /** One look a second. The pointer glides from the last answer to this one, as eyes do, and then rests on it. */
 function draw(t) {
+  if (sizing) return target();
   if (!looks.length) return;
   const i = Math.min(Math.floor(t), looks.length - 1), { dot, answer, miss } = looks[i];
   const p = Math.min((t - i) / .2, 1), from = looks[Math.max(i - 1, 0)].answer, all = $("#all").checked;
@@ -75,6 +77,29 @@ function draw(t) {
   words("#story", paused ? story(looks[i]) : board ? "The middle row of dots lies between two rows of buttons, so those 7 looks don't count." : "Each dot is a place this person looked at. Click one to see that look.");
 }
 
+/** All answers from all eight people, placed around the middle of one square button of the chosen size. */
+function target() {
+  const size = +$("#size").value, state = `size ${size} ${map.width}`;
+  if (state === drawn || !misses) return;
+  drawn = state;
+  const [w, h] = [map.clientWidth, map.clientHeight], cm = w / WIDE, half = size / 2 / WIDE * 1000;
+  const inside = ([x, y]) => Math.abs(x) <= half && Math.abs(y) <= half;
+  pen.clearRect(0, 0, w, h);
+  const across = Math.floor(WIDE / size), down = Math.floor(HIGH / size), side = size * cm;
+  pen.lineWidth = 1; pen.strokeStyle = "#d3d8da"; // the other buttons of this size that would fit on the screen
+  const [left, top] = [(w - side) / 2 - Math.floor((across - 1) / 2) * side, (h - side) / 2 - Math.floor((down - 1) / 2) * side];
+  for (let i = 0; i < across; i++) for (let j = 0; j < down; j++) pen.strokeRect(left + i * side + 2, top + j * side + 2, side - 4, side - 4);
+  pen.fillStyle = "#e3ecf7"; pen.fillRect((w - side) / 2, (h - side) / 2, side, side);
+  for (const m of misses.misses) disc(w / 2 + m[0] / 1000 * w, h / 2 + m[1] / 1000 * w, Math.max(w / 300, 1.6), inside(m) ? SEEN : "#c2410c");
+  pen.lineWidth = 3; pen.strokeStyle = TRUE; pen.strokeRect((w - side) / 2, (h - side) / 2, side, side);
+  const far = misses.misses.map(([x, y]) => Math.hypot(x, y) / 1000).sort((a, b) => a - b), typical = far[far.length >> 1];
+  const all = misses.misses.length + misses.none, hit = misses.misses.filter(inside).length;
+  words("#size-of", `${size} cm`);
+  words("#miss", off(typical));
+  words("#usual", `${Math.round(hit / all * 100)}% (${hit} of ${all})`);
+  words("#right", `${across * down}`);
+}
+
 /** What happened in one look, in words. */
 function story({ dot, answer, miss }) {
   const [x, y] = DOTS[dot], right = (answer[0] - x) * WIDE, down = (answer[1] - y) * HIGH, near = Math.max(Math.abs(right), Math.abs(down)) / 2;
@@ -88,7 +113,7 @@ function story({ dot, answer, miss }) {
 
 /** The board's buttons. The one the answer lands on is filled, and the one the person looked at has a dark edge. */
 function keys({ dot, answer }, w, h) {
-  pen.font = `600 ${Math.max(w / 32, 14)}px Schibsted, sans-serif`;
+  pen.font = `600 ${Math.max(w / 32, 14)}px Mona, sans-serif`;
   [pen.textAlign, pen.textBaseline] = ["center", "middle"];
   HOME.forEach((label, k) => {
     const [x, y, wide, high] = [(k % 3) * w / 3 + 3, Math.floor(k / 3) * h / 2 + 3, w / 3 - 6, h / 2 - 6], counts = !EDGE(dot);
@@ -119,6 +144,7 @@ const worst = Object.assign(document.createElement("button"), { type: "button", 
 $("#controls").append(worst);
 
 map.addEventListener("click", ({ offsetX: x, offsetY: y }) => {
+  if (sizing) return;
   const near = looks.map(({ dot }) => Math.hypot(DOTS[dot][0] * map.clientWidth - x, DOTS[dot][1] * map.clientHeight - y));
   if (!near.length) return;
   pause();
@@ -145,6 +171,12 @@ function sum() {
     const far = DOTS.map(([x, y]) => Math.hypot((x - answer[0]) * 16, (y - answer[1]) * 9));
     return far.indexOf(Math.min(...far)) === dot;
   });
+  if (sizing) {
+    words("#miss-of", "Typical miss"); words("#usual-of", "Looks that land inside"); words("#right-of", "Buttons that fit on the screen");
+    words("#story", "Every look by all eight people, moved so that the dot they looked at is the middle of the button.");
+    words("#about", "Bigger buttons catch more looks, but fewer of them fit. The sizes are for a screen 32 cm wide. Each look here is a single photo. The live version waits for a steady look before it presses anything.");
+    return;
+  }
   words("#all-of", `All ${set.length} answers`);
   for (const [id, name, value] of board
     ? [["#miss", "This look"], ["#usual", "The right button in this clip", `${good} times out of ${set.length}`], ["#right", "The right button for all eight people", "91% of looks"]]
@@ -157,7 +189,14 @@ function sum() {
 }
 
 for (const tab of document.querySelectorAll("#views button")) tab.onclick = () => {
-  board = tab.dataset.show === "buttons";
+  board = tab.dataset.show !== "dots";
+  sizing = tab.dataset.show === "size";
+  document.querySelector("#demo").classList.toggle("sizing", sizing);
+  drawn = "";
+  if (sizing) {
+    pause();
+    misses ??= fetch("clips/misses.json").then((r) => { if (!r.ok) throw Error(r.status); return r.json(); }).then((m) => { misses = m; drawn = ""; }).catch(() => { misses = null; words("#story", "The answers did not load. Choose the view again."); }) && null;
+  }
   document.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-pressed", b === tab));
   if (looks.length) sum();
 };

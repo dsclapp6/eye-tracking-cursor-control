@@ -195,6 +195,10 @@ The photos turned out to be mirror images. Writing in one of them read backwards
 - Starting from how eyes work beat starting from nothing, on simulated people and on real photos.
 - A simulation can show that one method beats another, but only for the troubles you thought to simulate. It cannot say how good either is in real life.
 
+## How big must a button be?
+
+The site says it needs big buttons, but never showed how big. All 840 measured looks are now drawn around one button, with a slider for its size. At 3 cm, half of them miss. At 8 cm, 95% land, and only 8 such buttons fit on a laptop screen. That is the trade every board like this has to make.
+
 ## What's next
 
 - Accuracy with a live person at a live webcam. The app has a test that measures it.

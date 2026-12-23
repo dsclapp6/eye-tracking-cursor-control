@@ -674,7 +674,7 @@ function drawDot([x, y], part) {
 
 function write(text, y) {
   const size = W < 600 ? 22 : 30, lines = [""];
-  c.font = `600 ${size}px Schibsted, sans-serif`;
+  c.font = `600 ${size}px Mona, sans-serif`;
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.fillStyle = css("--ink");

@@ -127,7 +127,7 @@ The clips come from a public collection of webcam photos, in which eight people 
 
 I picked four people who show different things: a plain case, glasses, daylight, and a moving head. They are not the four best. Across all eight people the typical miss was 5.4% of the screen's width, from 4.3% to 7.5%, and the clips' people are at 5.3%, 4.7%, 4.7% and 6.5%. The collection doesn't give the size of the screens or the exact places of the dots. I assumed a screen 32 cm wide and evenly spaced dots, so the centimeters shown are approximate.
 
-**Dots** shows each answer beside the dot. **Buttons** puts the same answers on the board's six buttons: over all eight people, 509 of 560 looks (91%) landed on the right one. In the clips it is 53 of 56.
+**Dots** shows each answer beside the dot. **Buttons** puts the same answers on the board's six buttons: over all eight people, 509 of 560 looks (91%) landed on the right one. **Button size** places all 840 looks around one square button and lets you change its size: 48% land inside 3 cm, 70% inside 4 cm, 88% inside 6 cm and 95% inside 8 cm, on a screen 32 cm wide. `python -m demo.make_misses` makes that data. In the clips it is 53 of 56.
 
 To make them again (needs [FFmpeg](https://ffmpeg.org) and Node.js; the photos are 1.2 GB):
 
@@ -148,7 +148,7 @@ Looking one centimeter further along the screen moves your iris by about 0.2 mil
 
 **Built here:** the gaze geometry, calibration, steadying, blink detection, close-up, pull onto buttons, safety rules, heatmap, macOS windows and keys, and the simulated person.
 
-**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the font [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
+**Built on:** [MediaPipe](https://github.com/google-ai-edge/mediapipe) and its pretrained Face Landmarker model (Apache 2.0), which I did not train; [OpenCV](https://opencv.org) (Apache 2.0); [NumPy](https://numpy.org) (BSD); [PyObjC](https://pyobjc.readthedocs.io) (MIT). The website also uses the font [Mona Sans](https://github.com/github/mona-sans) (SIL Open Font License); all its licenses are in [web/licenses.txt](web/licenses.txt).
 
 **Photos on the website and above:** [Database of Webcam Photos Recorded in Videoconference-like Settings](https://doi.org/10.5281/zenodo.6045494) by Inka Schmitz, Lara Sloan and Wolfgang Einhäuser ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), turned into line drawings. The photos themselves are not in this repo.
 
