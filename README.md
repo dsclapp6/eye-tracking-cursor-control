@@ -19,7 +19,7 @@ It misses by a few centimeters, so the light is wide and the buttons are big. Th
 
 | Find the face | Measure each eye | Learn from known dots |
 |---|---|---|
-| ![A portrait with small points all over the face](web/steps/face.jpg) | ![Both eyes close up, and each eye as 144 squares](web/steps/eyes.jpg) | ![Gray first guesses joined to blue corrected answers near the dots](web/steps/learn.jpg) |
+| ![A portrait with small points all over the face](web/steps/face.jpg) | ![Both eyes close up, and each eye as 336 squares](web/steps/eyes.jpg) | ![Gray first guesses joined to blue corrected answers near the dots](web/steps/learn.jpg) |
 
 These pictures show the website's version of the first two steps, on a NASA portrait. On the right, from one person's webcam photos, gray is the first guess and blue the answer after calibration.
 

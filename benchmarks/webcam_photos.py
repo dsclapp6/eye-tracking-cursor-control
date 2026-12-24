@@ -97,12 +97,12 @@ def steps(portrait, found):
         ring = at[EYE_LINES[e]]
         (x0, y0), (x1, y1) = np.int32([ring.min(0) - 12, ring.max(0) + 12]).tolist()
         cv2.rectangle(image, (x0, y0), (x1, y1), (255, 255, 255), 3, cv2.LINE_AA)
-        coarse = cv2.resize(cuts[e].reshape(27, 48).astype(np.float32), (16, 9), interpolation=cv2.INTER_AREA)
+        coarse = cv2.resize(cuts[e].reshape(28, 48).astype(np.float32), (24, 14), interpolation=cv2.INTER_AREA)
         _, where, count = np.unique(coarse, return_inverse=True, return_counts=True)
-        rank = ((count.cumsum() - (count + 1) / 2)[where]).reshape(9, 16) * 255 / 143  # as gaze.js ranks them, dark to light
-        big, x = cv2.resize(rank.astype(np.float32), (320, 180), interpolation=cv2.INTER_NEAREST), int(at[list(ends)].mean(0)[0]) - 160
-        x = min(max(x, 20), 460)
-        image[296:476, x:x + 320] = big[:, :, None]
+        rank = ((count.cumsum() - (count + 1) / 2)[where]).reshape(14, 24) * 255 / 335  # as gaze.js ranks them, dark to light
+        big, x = cv2.resize(rank.astype(np.float32), (312, 182), interpolation=cv2.INTER_NEAREST), int(at[list(ends)].mean(0)[0]) - 156
+        x = min(max(x, 20), 468)
+        image[294:476, x:x + 312] = big[:, :, None]
     save("eyes", image)
 
     image = np.full((500, 800, 3), 255, np.uint8)

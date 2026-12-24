@@ -4,8 +4,8 @@
 
 // landmark numbers: iris center, two eye corners, upper lid, lower lid
 export const EYES = [[468, 33, 133, 159, 145], [473, 263, 362, 386, 374]];
-export const EYE_W = 48, EYE_H = 27; // a cut-out eye, in pixels
-const SQUARE = 3, ACROSS = EYE_W / SQUARE, PIC = ACROSS * EYE_H / SQUARE; // the eye as 16 x 9 squares
+export const EYE_W = 48, EYE_H = 28; // a cut-out eye, in pixels
+const SQUARE = 2, ACROSS = EYE_W / SQUARE, PIC = ACROSS * EYE_H / SQUARE; // the eye as 24 x 14 squares
 const MP_HALF_FOV = 31.5 * Math.PI / 180, CAMERA_HFOV = 65 * Math.PI / 180;
 
 export const median = (values) => {
@@ -22,8 +22,8 @@ export function cut(points, e) {
   return [a, -b, b, a, EYE_W / 2 - a * x - b * y, EYE_H / 2 + b * x - a * y];
 }
 
-/** gray: a cut-out eye, 48 x 27 brightness values. iris: its place in there.
- *  pic: the eye as 16 x 9 ranks, darkest to brightest, so that light and glare change it little.
+/** gray: a cut-out eye, 48 x 28 brightness values. iris: its place in there.
+ *  pic: the eye as 24 x 14 ranks, darkest to brightest, so that light and glare change it little.
  *  covered: how much of the iris is brighter than most of the eye. An iris is dark, so that is a reflection. */
 export function describe(gray, iris) {
   const small = new Array(PIC).fill(0), order = [...gray].sort((a, b) => a - b), bright = order[Math.floor(.6 * gray.length)];
@@ -109,7 +109,7 @@ export class Calibration {
         if (eye.covered > AWAY) return;
         const basis = terms(o, eye), x = row(basis, eye), rest = guess(basis), { A, b } = this.sums[e], w = weight / obs.length;
         for (let i = 0; i < N; i++) {
-          for (let j = 0; j < N; j++) A[i * N + j] += w * x[i] * x[j];
+          for (let j = 0, wx = w * x[i]; j <= i; j++) A[i * N + j] += wx * x[j]; // A is symmetric: its lower half is enough
           for (const k of [0, 1]) b[k][i] += w * x[i] * (target[k] - rest[k]);
         }
       });
@@ -161,7 +161,7 @@ export class Calibration {
       for (let i = 0; i < N; i++) {
         for (let j = 0; j <= i; j++) {
           const v = trust * (A[at++] - (i === j ? PULL : 0)) + (i === j ? PULL : 0);
-          this.sums[e].A[i * N + j] = this.sums[e].A[j * N + i] = v;
+          this.sums[e].A[i * N + j] = v;
         }
       }
       this.sums[e].b = b.map((list) => list.map((v) => v * trust));

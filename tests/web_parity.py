@@ -54,8 +54,8 @@ const half = structuredClone(extra[0][0]), none = structuredClone(half);
 half.eyes[0].covered = none.eyes[0].covered = none.eyes[1].covered = .9;
 // an eye that is dark in the middle, and the same eye with a bright patch over the iris
 const looks = (turn) => [-12, 9, 0, 14, -5, -14, 6, 12, -9].map((x, i) => [[{ ex: 1, d: 55, ox: turn * x / 55, fx: .02 * (-1) ** i }], [x, -10]]);
-const iris = Array.from({ length: 48 * 27 }, (_, i) => (Math.hypot(i % 48 - 24, Math.floor(i / 48) - 13) < 6 ? 30 : 120 + i % 48));
-const lit = iris.map((v, i) => (Math.abs(i % 48 - 24) < 5 && Math.abs(Math.floor(i / 48) - 13) < 5 ? 250 : v));
+const iris = Array.from({ length: 48 * 28 }, (_, i) => (Math.hypot(i % 48 - 24, Math.floor(i / 48) - 14) < 6 ? 30 : 120 + i % 48));
+const lit = iris.map((v, i) => (Math.abs(i % 48 - 24) < 5 && Math.abs(Math.floor(i / 48) - 14) < 5 ? 250 : v));
 const [p, q, r, u, x, y] = cut(Object.assign([], { 33: [100, 200], 133: [160, 230] }), 0), moved = ([a, b]) => [p * a + r * b + x, q * a + u * b + y];
 console.log(JSON.stringify({
   grades: [[2.9, 2.9], [2.2, 2.9], [1.4, 2.9], [.6, 2.9], [6.7, 8], [5.2, 9], [4.5, 9.1], [2, 8]].map((g) => grade(...g)),
@@ -64,7 +64,7 @@ console.log(JSON.stringify({
   faces: data.faces.map(({ points, pose, w, h }) => { const o = observe(points, pose, w, h); return keys.map((k) => o[k]); }),
   fits: [kept, short, null].map((s) => Calibration.fits(s)),
   before, after: fit.each(extra[0][0]), half: fit.each(half), halfPoint: fit.point(half), none: fit.point(none),
-  covered: [iris, lit].map((g) => describe(g, [24, 13]).covered), brighter: describe(iris.map((v) => 1.5 * v), [24, 13]).pic.map((v, i) => v - describe(iris, [24, 13]).pic[i]),
+  covered: [iris, lit].map((g) => describe(g, [24, 14]).covered), brighter: describe(iris.map((v) => 1.5 * v), [24, 14]).pic.map((v, i) => v - describe(iris, [24, 14]).pic[i]),
   corners: [moved([100, 200]), moved([160, 230])],
   // narrow eyes shut for some seconds, whose gap only falls to 55%; then ordinary eyes that look down
   shut: [.15, .8, 2.5].map((s) => blinks((t) => (t > 3 && t < 3 + s ? { ear: .11, lids: .65 } : { ear: .2, lids: .25 }))),
@@ -118,7 +118,7 @@ def ask_node(data):
 def look_at(rng):
     """Made-up measurements with made-up eye pictures, and where that person was looking."""
     eye = lambda: dict(ox=rng.normal(0, .15), oy=rng.normal(0, .1), ear=rng.uniform(.2, .4), covered=0,
-                       pic=(lambda v: (v / np.linalg.norm(v)).tolist())(rng.normal(size=144)))
+                       pic=(lambda v: (v / np.linalg.norm(v)).tolist())(rng.normal(size=336)))
     o = dict(ex=rng.normal(0, 3), ey=rng.normal(-8, 2), d=rng.normal(55, 5), fx=rng.normal(0, .1), fy=rng.normal(0, .1), eyes=[eye(), eye()])
     return o, rng.normal((0, -10), (8, 5)).tolist()
 
@@ -137,7 +137,7 @@ def solve(groups, e):
     line = lambda o: np.r_[terms(o) * spread, 10 * np.array(o["eyes"][e]["pic"])]
     X = [math.sqrt(w) * line(o) for many, w in groups for o, _ in many]
     Y = [math.sqrt(w) * (np.array(target) - terms(o) @ prior) for many, w in groups for o, target in many]
-    W = np.linalg.lstsq(np.r_[X, math.sqrt(3) * np.eye(156)], np.r_[Y, np.zeros((156, 2))], rcond=None)[0]
+    W = np.linalg.lstsq(np.r_[X, math.sqrt(3) * np.eye(348)], np.r_[Y, np.zeros((348, 2))], rcond=None)[0]
     return lambda o: (terms(o) @ prior + line(o) @ W).tolist()
 
 
@@ -177,8 +177,8 @@ def main():
     same("calibration after learning", then, js["after"], 1e-3)
     assert js["half"][0] is None and js["none"] is None and js["halfPoint"] == js["half"][1] == js["after"][1], js["half"]
     assert js["covered"][0] < .1 and js["covered"][1] > .5, js["covered"]
-    same("the same eye in brighter light", [0] * 144, js["brighter"])
-    same("eye corners", [[6, 13.5], [42, 13.5]], js["corners"])
+    same("the same eye in brighter light", [0] * 336, js["brighter"])
+    same("eye corners", [[6, 14], [42, 14]], js["corners"])
 
     assert js["shut"] == [[0, False], [1, False], [1, False]], js["shut"]
     assert js["down"][0] == 0, js["down"]

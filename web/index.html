@@ -30,7 +30,7 @@
     <h2>How it's built</h2>
     <ol class="steps">
       <li><img src="steps/face.jpg" alt="A portrait of an astronaut with several hundred small points on the face, and blue ones around both irises" loading="lazy"><div><h3>Find the face</h3><p>MediaPipe, a ready-made model from Google, marks 478 points on the face, including the edge of each iris.</p></div></li>
-      <li><img src="steps/eyes.jpg" alt="The same eyes close up, each in a box, above two coarse grids of light and dark squares" loading="lazy"><div><h3>Measure each eye</h3><p>My code turns each eye level and notes where the iris sits. It also shrinks the eye to 144 squares ranked from dark to light, so that brighter light changes little.</p></div></li>
+      <li><img src="steps/eyes.jpg" alt="The same eyes close up, each in a box, above two grids of light and dark squares" loading="lazy"><div><h3>Measure each eye</h3><p>My code turns each eye level and notes where the iris sits. It also shrinks the eye to 336 squares ranked from dark to light, so that brighter light changes little.</p></div></li>
       <li><img src="steps/learn.jpg" alt="A screen with 21 dots, a gray arrow at each from a first guess that is far off to an answer close to the dot" loading="lazy"><div><h3>Learn from known dots</h3><p>A first guess comes from the shape of an eyeball. Looking at dots in known places then corrects it for this person. The gray end of each line is the guess, and the blue end is the corrected answer.</p></div></li>
       <li><img src="steps/play.jpg" alt="The game, with a circle of light resting on a moth" loading="lazy"><div><h3>Steady it and play</h3><p>The answers jitter, so the page averages them while your eyes rest and jumps when they do. The light is made as wide as your own error needs. Every moth you catch, and every button you press, teaches the calibration a little more.</p></div></li>
     </ol>
@@ -53,7 +53,7 @@
     <div class="scroll"><table>
       <tr><th>When something changes</th><th>Typical miss</th></tr>
       <tr><td>Only 9 dots, as in the quick calibration. It has less to learn from.</td><td>4.1 cm</td></tr>
-      <tr><td>The head moves more than 4 cm afterward. The dots included some leaning about.</td><td>2.7 cm</td></tr>
+      <tr><td>The head moves more than 4 cm afterward. The dots included some leaning about.</td><td>2.6 cm</td></tr>
       <tr><td>Only the four people with glasses</td><td>2.5 cm</td></tr>
       <tr><td>Eight other people, each in one sitting, with 100 photos to learn from. Their screens are assumed to be 32 cm wide.</td><td>1.6 cm</td></tr>
       <tr><td>Always guessing the middle of the screen, for comparison</td><td>9 cm</td></tr>
